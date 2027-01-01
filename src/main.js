@@ -11,7 +11,7 @@ import {createTornado} from './tornado.js';
 import {createSupercell} from './supercell.js';
 import {createRain} from './rain.js';
 import {createDestruction} from './destruct.js';
-import {skyU,sunU,rainC,CLOUD,soakGround} from './weather.js';
+import {skyU,sunU,rainC,CLOUD,soakGround,atmosphereTint} from './weather.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {createAudio} from './audio.js';
 import {buildDominator1} from './vehicles/DOM1.js';
@@ -30,7 +30,7 @@ const sunDir=new THREE.Vector3().setFromSphericalCoords(1,THREE.MathUtils.degToR
 const sky=new Sky();sky.scale.setScalar(3000);Object.entries({turbidity:6,rayleigh:1.6,mieCoefficient:.004,mieDirectionalG:.85}).forEach(([k,v])=>sky.material.uniforms[k].value=v);
 sky.material.uniforms.sunPosition.value.copy(sunDir);
 const cloudTime={value:0},stormSky={value:0},stormDir=new THREE.Vector2(0,1);
-Object.assign(sky.material.uniforms,{uSky:{value:skyU},uTint:{value:new THREE.Color(1,1,1)},uNight:{value:0},uStorm:stormSky});
+Object.assign(sky.material.uniforms,{uSky:{value:skyU},uTint:{value:atmosphereTint},uNight:{value:0},uStorm:stormSky});
 sky.material.fragmentShader='uniform float uStorm,uNight;uniform vec3 uTint;\n'+CLOUD+'\n'+sky.material.fragmentShader.replace('#include <tonemapping_fragment>',`vec3 cd=normalize(vWorldPosition-cameraPosition);
 float stars=0.;for(int i=0;i<25;i++){float fi=float(i),sy=.08+.86*fract(sin(fi*12.9898+78.233)*43758.5453),sa=6.28318*fract(sin(fi*39.346+11.135)*43758.5453),sr=sqrt(1.-sy*sy),d=dot(cd,vec3(sr*cos(sa),sy,sr*sin(sa)));stars=max(stars,smoothstep(.999997,.9999995,d)*(.55+.4*fract(sin(fi*7.13)*173.7)));}
 gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.004,.008,.022)+stars*.8+smoothstep(.9995,.9998,dot(cd,-vSunDirection))*vec3(2.,2.2,2.6),uNight);
@@ -54,7 +54,7 @@ const car=physics.createVehicleController(chassis);car.indexUpAxis=1;car.setInde
 await boot(.46,'Spinning up the supercell');
 const tornado=createTornado(scene,heightAt),clearFog=scene.fog.color.clone(),stormFog=new THREE.Color(0x3d454b),cell=createSupercell(scene,heightAt);
 const rainFx=createRain(scene,heightAt);const fx=createDestruction(scene,physics,RAPIER,world,heightAt);const sfx=createAudio();const rig=new THREE.Group();scene.add(rig);
-const tint=sky.material.uniforms.uTint.value;scene.traverse(o=>{const x=o.material;if(o!==sky&&x?.isShaderMaterial&&x.fragmentShader.includes('#include <tonemapping_fragment>')){x.uniforms.uTint={value:tint};x.fragmentShader='uniform vec3 uTint;\n'+x.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb*=uTint;\n#include <tonemapping_fragment>');}});
+const tint=atmosphereTint;scene.traverse(o=>{const x=o.material;if(o!==sky&&x?.isShaderMaterial&&x.fragmentShader.includes('#include <tonemapping_fragment>')){x.uniforms.uTint={value:tint};x.fragmentShader='uniform vec3 uTint;\n'+x.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb*=uTint;\n#include <tonemapping_fragment>');}});
 const fill=new THREE.HemisphereLight(0x5a6caa,0x14141c,0);scene.add(fill);
 const lamps=[-.8,.8].map(x=>{const l=new THREE.SpotLight(0xfff0d0,0,90,.5,.6,2);l.position.set(x,.3,2.2);l.target.position.set(x,-.6,14);rig.add(l,l.target);return l;});
 let day=.75;const lightDir=sunDir.clone(),C3=c=>new THREE.Color(c),S=THREE.MathUtils.smoothstep,view=new THREE.Vector3();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 export const skyU=new Float32Array(4),sunU=new Float32Array(3),rainC=new Float32Array(2);
+export const atmosphereTint=new THREE.Color(1,1,1);
 const N=128,W=new Float32Array(N*N),D=new Uint8Array(N*N),C=THREE.ShaderChunk;let acc=0;
 export const wetMap=new THREE.DataTexture(D,N,N,THREE.RedFormat);
 wetMap.magFilter=wetMap.minFilter=THREE.LinearFilter;wetMap.needsUpdate=true;

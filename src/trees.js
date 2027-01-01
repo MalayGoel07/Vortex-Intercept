@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {atmosphereTint} from './weather.js';
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,V=THREE.Vector3;
 export const wind={value:0};
 export const scarCanvas=document.createElement('canvas');scarCanvas.width=scarCanvas.height=1024;
@@ -34,7 +35,8 @@ function tree(){const wood=[],leaves=[],centre=new V(0,4.8,0),tips=[];
   return[mergeGeometries(wood),mergeGeometries(leaves)];}
 export function createTrees(scene,spots){
   const barkMap=barkTexture(),bark=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:3,roughness:1});
-  const map=leafTexture(),leaf=sway(new THREE.MeshBasicMaterial({map,alphaTest:.4,side:THREE.DoubleSide}),.012,.035);
+  const map=leafTexture(),leaf=sway(new THREE.MeshBasicMaterial({map,alphaTest:.4,side:THREE.DoubleSide}),.012,.035),swayed=leaf.onBeforeCompile;
+  leaf.onBeforeCompile=s=>{swayed(s);s.uniforms.uAtmo={value:atmosphereTint};s.fragmentShader='uniform vec3 uAtmo;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=uAtmo;');};
   const o=new THREE.Object3D(),tint=new THREE.Color(),all=[];
   for(let v=0;v<3;v++){const list=spots.filter((_,i)=>i%3===v);const ms=tree().map((geo,j)=>{const m=new THREE.InstancedMesh(geo,j?leaf:bark,list.length);
     list.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.scale.set(s,s*(.85+rnd()*.35),s);o.rotation.y=i*2.1;o.updateMatrix();m.setMatrixAt(i,o.matrix);
