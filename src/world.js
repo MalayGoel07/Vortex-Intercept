@@ -42,7 +42,7 @@ diffuseColor.rgb=c*(.35+d*.75+d2*.45);
 float W=texture2D(uWm,q/2000.+.5).r,ruts=road*(1.-smoothstep(.1,.7,abs(abs(r-2.2)-.8)));
 float pm=n(q*.09)*.65+n(q*.31)*.35+ruts*.07+(1.-smoothstep(5.,8.,r))*.04,th=mix(1.05,.9,W);
 wet=smoothstep(th,th+.035,pm);damp=max(wet,W*(.5+.5*smoothstep(th-.2,th,pm)));
-diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.4*damp),vec3(.018,.016,.012),wet*.75);`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.4,damp*(.3+.7*road)),.05,wet);diffuseColor.rgb/=1.-.28*uWet.x;').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.4*damp),vec3(.018,.016,.012),wet*.75);`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.4,damp*(.3+.7*road)),.38,wet);diffuseColor.rgb/=1.-.28*uWet.x;').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 if(wet>0.){vec2 g=vec2(0);float rr=1.-smoothstep(280.,620.,distance(vP.xz,uRainC));
 for(int k=0;k<1;k++){vec2 p=vP.xz*2.2+float(k)*.5;float t=fract(uSky.x*1.6+h(floor(p)+float(k)*7.));vec2 v=fract(p)-.5;float l=length(v)+1e-4,x=(l-t*.5)*38.;g+=v/l*sin(x)*exp(-x*x*.08)*(1.-t);}
 vec3 wn=normalize(vec3(g.x*rr*.5+0.,1.,g.y*rr*.5));

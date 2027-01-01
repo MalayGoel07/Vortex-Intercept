@@ -3,7 +3,13 @@ export const skyU=new Float32Array(4),sunU=new Float32Array(3),rainC=new Float32
 const N=128,W=new Float32Array(N*N),D=new Uint8Array(N*N),C=THREE.ShaderChunk;let acc=0;
 export const wetMap=new THREE.DataTexture(D,N,N,THREE.RedFormat);
 wetMap.magFilter=wetMap.minFilter=THREE.LinearFilter;wetMap.needsUpdate=true;
-export function soakGround(dt,c){if((acc+=dt)<.25)return;
+let initialized=false;
+export function soakGround(dt,c){
+  if(!initialized){
+    for(let i=0;i<N*N;i++){const a=1-THREE.MathUtils.smoothstep(Math.hypot((i%N+.5)*2000/N-1000-c.x,((i/N|0)+.5)*2000/N-1000-c.z),280,620),wet=THREE.MathUtils.smoothstep(0,.1,a);W[i]=wet;D[i]=wet*255;}
+    initialized=true;wetMap.needsUpdate=true;return;
+  }
+  if((acc+=dt)<.25)return;
   for(let i=0;i<N*N;i++){const a=1-THREE.MathUtils.smoothstep(Math.hypot((i%N+.5)*2000/N-1000-c.x,((i/N|0)+.5)*2000/N-1000-c.z),280,620);
     W[i]=THREE.MathUtils.clamp(W[i]+acc*(a>.1?a/8:-1/45),0,1);D[i]=W[i]*255;}
   acc=0;wetMap.needsUpdate=true;}

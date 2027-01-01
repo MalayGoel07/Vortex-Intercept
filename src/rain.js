@@ -30,7 +30,7 @@ else if(vL.z<1.5){float d=length(c)*2.;a=pow(max(1.-d,0.),2.)*(.7+.3*sin(c.x*19.
 else a=smoothstep(.45,.1,length(c*vec2(2.6,1.)));
 a*=vL.y;if(a<.008)discard;gl_FragColor=vec4(.52,.58,.66,a);}`}));
   fx.frustumCulled=false;fx.renderOrder=2;scene.add(fx);
-  let next=0,soak=0,top=[],n1=0,n2=0,n3=0;const p=new THREE.Vector3(),vel=new THREE.Vector3(),last=new THREE.Vector3();
+  let next=0,soak=0,started=false,top=[],n1=0,n2=0,n3=0;const p=new THREE.Vector3(),vel=new THREE.Vector3(),last=new THREE.Vector3();
   function emit(at,vx,vy,vz,life,size,grav,type,a){const i=next=(next+1)%N,e=list[i];at.toArray(pos,i*3);e.v.set(vx,vy,vz);e.age=0;e.life=life;e.size=size;e.grav=grav;e.type=type;e.a=a;}
   return{
     setVehicle(model){const rig=model.parent;rig.updateMatrixWorld(true);const inv=rig.matrixWorld.clone().invert();top=[];
@@ -38,7 +38,7 @@ a*=vL.y;if(a<.008)discard;gl_FragColor=vec4(.52,.58,.66,a);}`}));
         const M=inv.clone().multiply(m.matrixWorld),nm=new THREE.Matrix3().getNormalMatrix(M);
         for(let i=0;i<P.count;i+=3){const n=new THREE.Vector3().fromBufferAttribute(Nm,i).applyMatrix3(nm).normalize(),v=new THREE.Vector3().fromBufferAttribute(P,i).applyMatrix4(M);if(n.y>.7&&v.y>.3)top.push(v);}});},
     update(dt,time,rig,camera,storm){const amt=1-THREE.MathUtils.smoothstep(Math.hypot(rig.position.x-storm.x,rig.position.z-storm.z),280,620);
-      soak=THREE.MathUtils.clamp(soak+dt*(amt>.1?amt/6:-1/30),0,1);wet.set([soak,time,amt]);U.uT.value=time;U.uA.value=amt*.28;drops.visible=amt>.01;
+      if(!started){soak=amt;started=true;}else soak=THREE.MathUtils.clamp(soak+dt*(amt>.1?amt/6:-1/30),0,1);wet.set([soak,time,amt]);U.uT.value=time;U.uA.value=amt*.28;drops.visible=amt>.01;
       vel.subVectors(rig.position,last).divideScalar(Math.max(dt,.001));last.copy(rig.position);const sp=Math.min(vel.length(),50);
       for(n1+=dt*600*amt;n1>=1;n1--){const x=camera.position.x+(r()-.5)*30,z=camera.position.z+(r()-.5)*30;p.set(x,heightAt(x,z)+.07,z);
         emit(p,0,0,0,.18+r()*.1,.16+r()*.16,0,0,.4);if(r()<.35)emit(p,(r()-.5)*1.2,1+r(),(r()-.5)*1.2,.2,.04,9,2,.35);}

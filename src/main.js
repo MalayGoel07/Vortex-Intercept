@@ -17,7 +17,10 @@ import {createAudio} from './audio.js';
 import {buildDominator1} from './vehicles/DOM1.js';
 import {buildDominator2} from './vehicles/DOM2.js';
 import {buildDominator3} from './vehicles/DOM3.js';
+const boot=window.boot??(async()=>{});
+await boot(.15,'Starting physics');
 await RAPIER.init();
+await boot(.22,'Lighting the sky');
 const renderer=new THREE.WebGLRenderer({powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.55;
@@ -40,6 +43,7 @@ let envRT,envAt=0;const envSun=new THREE.Vector3();function refreshEnv(){const o
 scene.fog=new THREE.FogExp2(0xaebccb,.0016);
 const sun=new THREE.DirectionalLight(0xffe4c0,3.2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0002;sun.shadow.normalBias=.04;
 Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:300});scene.add(sun,sun.target);
+await boot(.3,'Raising the plains');
 const world=createWorld(scene),physics=new RAPIER.World({x:0,y:-9.81,z:0});
 physics.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(world.geo.attributes.position.array),new Uint32Array(world.geo.index.array)));
 const chassis=physics.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,2,0).setCanSleep(false));
@@ -47,6 +51,7 @@ physics.createCollider(RAPIER.ColliderDesc.cuboid(1.1,.45,2.4).setTranslation(0,
 const car=physics.createVehicleController(chassis);car.indexUpAxis=1;car.setIndexForwardAxis=2;
 [[-1.05,1.6],[1.05,1.6],[-1.05,-1.6],[1.05,-1.6]].forEach(([x,z],i)=>{car.addWheel({x,y:0,z},{x:0,y:-1,z:0},{x:-1,y:0,z:0},.4,.45);
   car.setWheelSuspensionStiffness(i,28);car.setWheelSuspensionCompression(i,3.2);car.setWheelSuspensionRelaxation(i,4);car.setWheelFrictionSlip(i,2.2);car.setWheelMaxSuspensionForce(i,40000);});
+await boot(.46,'Spinning up the supercell');
 const tornado=createTornado(scene,heightAt),clearFog=scene.fog.color.clone(),stormFog=new THREE.Color(0x3d454b),cell=createSupercell(scene,heightAt);
 const rainFx=createRain(scene,heightAt);const fx=createDestruction(scene,physics,RAPIER,world,heightAt);const sfx=createAudio();const rig=new THREE.Group();scene.add(rig);
 const tint=sky.material.uniforms.uTint.value;scene.traverse(o=>{const x=o.material;if(o!==sky&&x?.isShaderMaterial&&x.fragmentShader.includes('#include <tonemapping_fragment>')){x.uniforms.uTint={value:tint};x.fragmentShader='uniform vec3 uTint;\n'+x.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb*=uTint;\n#include <tonemapping_fragment>');}});
@@ -68,7 +73,7 @@ function useVehicle(i){if(model)rig.remove(model);model=new THREE.Group();builde
 function animateWheels(dt,speed){for(const{o,i}of wheels){const u=o.userData,len=car.wheelSuspensionLength(i)??REST;
   u.spin.rotation.x-=speed*dt/u.spinRadius;o.rotation.y=i<2?steer:0;o.position.y=u.suspensionBaseY+(HANG-len)*u.suspensionRadius/u.spinRadius;}}
 useVehicle(0);
-const keys={},AFK_DELAY=30000;let lastInput=performance.now(),showcaseBlend=0;
+const keys={},AFK_DELAY=30000;let playing=false,playAt=0,lastInput=performance.now(),showcaseBlend=1;
 addEventListener('keydown',e=>{keys[e.code]=true;if(!e.repeat)lastInput=performance.now();const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0)useVehicle(i);});
 addEventListener('keyup',e=>{keys[e.code]=false;lastInput=performance.now();});
 addEventListener('pointerdown',()=>lastInput=performance.now());
@@ -82,10 +87,22 @@ const fwd=new THREE.Vector3(),want=new THREE.Vector3(),chaseLook=new THREE.Vecto
 camera.position.set(0,5,-11);
 const prevP=new THREE.Vector3(0,2,0),currP=prevP.clone(),prevQ=new THREE.Quaternion(),currQ=new THREE.Quaternion();
 const sunRight=new THREE.Vector3(0,1,0).cross(sunDir).normalize(),sunUp=sunDir.clone().cross(sunRight),TEXEL=90/2048,focus=new THREE.Vector3();
+// Preload: compile every shader and upload every vehicle before the menu appears.
+await boot(.58,'Compiling shaders');
+refreshEnv();
+for(const i of[2,1,0]){
+  useVehicle(i);
+  renderer.setRenderTarget(composer.readBuffer);await renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);
+  const saved=[];scene.traverse(o=>{saved.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false;});
+  composer.render();
+  for(const[o,v,f]of saved){o.visible=v;o.frustumCulled=f;}
+  await boot(.64+(2-i)*.06,'Fuelling the Dominators');
+}
+last=performance.now();
 renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;acc+=dt;
   const key=(a,b)=>keys[a]||keys[b]?1:0,speed=car.currentVehicleSpeed();
   if(Object.values(keys).some(Boolean))lastInput=now;
-  const wantsShowcase=now-lastInput>AFK_DELAY?1:0;showcaseBlend+=(wantsShowcase-showcaseBlend)*Math.min(1,dt*(wantsShowcase?0.8:4.5));
+  const wantsShowcase=!playing||now-lastInput>AFK_DELAY?1:0;showcaseBlend+=(wantsShowcase-showcaseBlend)*Math.min(1,dt*(wantsShowcase?0.8:now-playAt<2500?1.4:4.5));
   steer+=(((key('KeyA','ArrowLeft')-key('KeyD','ArrowRight'))*.55/(1+Math.abs(speed)*.04))-steer)*Math.min(1,dt*8);
   const drive=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')*.6;
   while(acc>=1/60){prevP.copy(currP);prevQ.copy(currQ);for(let i=0;i<4;i++){if(i<2)car.setWheelSteering(i,steer);car.setWheelEngineForce(i,speed>45?0:drive*2600);car.setWheelBrake(i,keys.Space?60:drive?0:6);}
@@ -101,7 +118,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   showLook.set(rig.position.x,rig.position.y+1.05,rig.position.z);
   want.lerp(showPos,showcaseBlend);chaseLook.set(rig.position.x+fwd.x*5,rig.position.y+1,rig.position.z+fwd.z*5).lerp(showLook,showcaseBlend);
   camera.position.lerp(want,1-Math.exp(-dt*(5-2*showcaseBlend)));camera.lookAt(chaseLook);
-  day+=dt*(keys.KeyN?1.2:Math.PI/240);
+  day+=(playing?dt:0)*(keys.KeyN?1.2:Math.PI/240);
   sunDir.set(Math.cos(day)*.8,Math.sin(day),Math.cos(day)*.3+.4).normalize();
   lightDir.copy(sunDir);if(sunDir.y<0)lightDir.negate();lightDir.y=Math.max(lightDir.y,.08);lightDir.normalize();
   sunRight.set(0,1,0).cross(lightDir).normalize();sunUp.copy(lightDir).cross(sunRight);
@@ -110,11 +127,12 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   sun.position.copy(focus).addScaledVector(lightDir,120);sun.target.position.copy(focus);
   if(keys.KeyT){keys.KeyT=false;tornado.spawn(rig.position,fwd);}
   if(keys.KeyG){keys.KeyG=false;tornado.toggle();}
-  tornado.update(dt,camera);const flash=cell.update(dt,now/1000,tornado.pos,t,tornado.contact().s);rainFx.update(dt,now/1000,rig,camera,cell.center);soakGround(dt,cell.center);rainC.set([cell.center.x,cell.center.z]);stormDir.set(tornado.pos.x-t.x,tornado.pos.z-t.z).normalize();const away=Math.hypot(tornado.pos.x-t.x,tornado.pos.z-t.z),storm=1-THREE.MathUtils.smoothstep(away,200,1100);
+  // Keep the tornado dormant on the landing page; its lifecycle begins with play.
+  if(playing)tornado.update(dt,camera);const flash=cell.update(dt,now/1000,tornado.pos,t,tornado.contact().s);rainFx.update(dt,now/1000,rig,camera,cell.center);soakGround(dt,cell.center);rainC.set([cell.center.x,cell.center.z]);stormDir.set(tornado.pos.x-t.x,tornado.pos.z-t.z).normalize();const away=Math.hypot(tornado.pos.x-t.x,tornado.pos.z-t.z),storm=1-THREE.MathUtils.smoothstep(away,200,1100);
   const y=sunDir.y,night=1-S(y,-.12,.08),dusk=1-S(Math.abs(y),.05,.4),U=sky.material.uniforms;
   sun.color.set(y<0?0x8fa8ff:0xfff1dc);if(y>=0)sun.color.lerp(C3(0xff7a30),dusk);
   sun.intensity=(y<0?.45*S(-y,0,.2):3.4*S(y,0,.25))*(1-storm*.45);renderer.toneMappingExposure=.55+night*.3-storm*.14+flash*.12;
-  fill.intensity=night*.5;for(const l of lamps){l.intensity=night*900;l.visible=night>.02;}
+  fill.intensity=night*.5;for(const l of lamps){l.intensity=night*900;}
   U.uNight.value=night;U.rayleigh.value=1.6+dusk*1.8;U.sunPosition.value.copy(sunDir);
   tint.set(0xffffff).lerp(C3(0xff9a66),dusk).lerp(C3(0x1c2438),night);
   clearFog.set(0xaebccb).lerp(C3(0xc08a72),dusk).lerp(C3(0x0b1020),night);stormFog.set(0x3d454b).multiplyScalar(1-night*.85);
@@ -125,3 +143,9 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   world.update(rig.position);camera.getWorldDirection(view);rays.uniforms.uK.value=Math.max(0,view.dot(sunDir))*S(sunDir.y,-.02,.08)*(1-storm*.7);
   view.copy(camera.position).addScaledVector(sunDir,1000).project(camera);rays.uniforms.uP.value.set(view.x*.5+.5,view.y*.5+.5);rays.enabled=rays.uniforms.uK.value>.01;composer.render();camera.position.x-=jx;camera.position.y-=jy;
   if(dt)fps+=(1/dt-fps)*.05;hud.textContent=`${Math.round(Math.abs(speed)*3.6)} km/h · ${Math.round(fps)} fps${showcaseBlend>.5?' · SHOWCASE':''} · WASD drive · Space brake · R reset · N fast-forward time · 1-3 vehicle · T new tornado · G drop/lift · F restore trees · ${Math.round(away)} m away · tornado life ${Math.round(tornado.contact().life)}s, ${Math.round(tornado.contact().left)}s left · M mute`;});
+
+// Let grass, physics and the camera settle behind the loading screen.
+for(let i=0;i<90;i++){await new Promise(requestAnimationFrame);if(i%15===0)window.boot?.progress(.82+i/500,'Growing the grass');}
+await boot(1,'Ready');
+window.game={vehicle:useVehicle,play(){playing=true;playAt=lastInput=performance.now();
+  dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));}}; // new tornado ahead, and starts audio

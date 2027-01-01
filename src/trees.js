@@ -34,11 +34,10 @@ function tree(){const wood=[],leaves=[],centre=new V(0,4.8,0),tips=[];
   return[mergeGeometries(wood),mergeGeometries(leaves)];}
 export function createTrees(scene,spots){
   const barkMap=barkTexture(),bark=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:3,roughness:1});
-  const map=leafTexture(),leaf=sway(new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0x2a3010,alphaTest:.4,roughness:.72,side:THREE.DoubleSide}),.012,.035);
-  const swayed=leaf.onBeforeCompile;leaf.onBeforeCompile=s=>{swayed(s);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};
+  const map=leafTexture(),leaf=sway(new THREE.MeshBasicMaterial({map,alphaTest:.4,side:THREE.DoubleSide}),.012,.035);
   const o=new THREE.Object3D(),tint=new THREE.Color(),all=[];
   for(let v=0;v<3;v++){const list=spots.filter((_,i)=>i%3===v);const ms=tree().map((geo,j)=>{const m=new THREE.InstancedMesh(geo,j?leaf:bark,list.length);
     list.forEach(([x,y,z,s],i)=>{o.position.set(x,y,z);o.scale.set(s,s*(.85+rnd()*.35),s);o.rotation.y=i*2.1;o.updateMatrix();m.setMatrixAt(i,o.matrix);
-      if(j)m.setColorAt(i,tint.setHSL(.12+rnd()*.18,.35,.72+rnd()*.15));});
+      if(j)m.setColorAt(i,tint.setHSL(.14+rnd()*.12,.5,.36+rnd()*.18));});
     m.castShadow=m.receiveShadow=true;scene.add(m);return m;});list.forEach(([x,y,z,s],i)=>all.push({ms,i,x,y,z,s}));}
   return all;}

@@ -30,10 +30,10 @@ if(al<.01)discard;gl_FragColor=vec4(col/al,al);
 export function createTornado(scene,heightAt){
   const U={uT:{value:0},uG:{value:0},uS:{value:1},uB:{value:90},uW:{value:.2},uD:{value:0},uTl:{value:0},uC:{value:new THREE.Vector3(30,0,220)}},C=U.uC.value;
   const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:frag,transparent:true,depthWrite:false});
-  const vol=new THREE.Mesh(new THREE.CylinderGeometry(90,90,200,32).translate(0,100,0),mat);vol.frustumCulled=false;scene.add(vol);
+  const vol=new THREE.Mesh(new THREE.CylinderGeometry(90,90,200,32).translate(0,100,0),mat);vol.frustumCulled=false;vol.visible=false;scene.add(vol);
   const N=110,deb=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.35),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),N),o=new THREE.Object3D(),r=Math.random,tone=new THREE.Color();
   const bits=Array.from({length:N},(_,i)=>{deb.setColorAt(i,tone.setHSL(.07+r()*.04,.25+r()*.2,.07+r()*.13));const plank=r()<.35;
-    return{a:r()*6.28,h:r()**2*65,r:2+r()*20,s:.3+r()*.9,sx:plank?3:1+r(),sy:plank?.2:.4+r()*.5,sz:plank?.6:.6+r()};});deb.frustumCulled=false;deb.castShadow=true;scene.add(deb);
+    return{a:r()*6.28,h:r()**2*65,r:2+r()*20,s:.3+r()*.9,sx:plank?3:1+r(),sy:plank?.2:.4+r()*.5,sz:plank?.6:.6+r()};});deb.frustumCulled=false;deb.castShadow=true;deb.visible=false;scene.add(deb);
   let life=80,size=1,time=0,age=0;const S=THREE.MathUtils.smoothstep;
   const roll=()=>{const k=Math.random();life=120+k*180;size=.7+k*1.4;};roll();
   return{pos:C,
@@ -44,7 +44,7 @@ export function createTornado(scene,heightAt){
       const k=(1-d/reach)**2*U.uD.value*(.35+.65*U.uW.value),m=body.mass()*dt,swirl=34*k,pull=22*k,lift=d<22?14*(1-d/22):0;
       body.applyImpulse({x:(dx/d*pull-dz/d*swirl)*m,y:lift*m,z:(dz/d*pull+dx/d*swirl)*m},true);
       body.applyTorqueImpulse({x:(Math.random()-.5)*k*m*6,y:k*m*3,z:(Math.random()-.5)*k*m*6},true);},
-    update(dt,camera){time+=dt;U.uT.value=time;age+=dt*(age>24&&age<40?16/(life-64):1);if(age>=80){age=0;roll();}const ease=(u,v)=>u.value+=(v-u.value)*Math.min(1,dt*1.5);
+    update(dt,camera){vol.visible=deb.visible=true;time+=dt;U.uT.value=time;age+=dt*(age>24&&age<40?16/(life-64):1);if(age>=80){age=0;roll();}const ease=(u,v)=>u.value+=(v-u.value)*Math.min(1,dt*1.5);
       ease(U.uG,(.25*S(age,2,8)+.75*S(age,8,18))*(1-S(age,55,64)));
       ease(U.uW,.15+.85*S(age,10,40)-.9*S(age,44,56));ease(U.uS,size);
       ease(U.uD,.55*S(age,0,6)+.45*S(age,14,20)-.4*S(age,48,56)-.6*S(age,60,68));
