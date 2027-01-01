@@ -35,30 +35,30 @@ export function createDestruction(scene,physics,RAPIER,world,heightAt){
         const m=.32*t.s+speed*dt+.15;if(Math.abs(P.x)<1.1+m&&Math.abs(P.z)<2.4+m){fell(t,v.x,v.z,speed);body.setLinvel({x:v.x*.8,y:v.y,z:v.z*.8},true);hit=bang=Math.min(1,speed/20);}}return bang;},
     update(dt,time,rig,storm,speed){const car=rig.position;
       for(const t of trees){const dx=storm.x-t.x,dz=storm.z-t.z,d=Math.hypot(dx,dz);
-        const n=d||1,q=t.pos??t,f=storm.p*Math.min(1,((10+16*storm.w)*storm.s/Math.max(Math.hypot(storm.x-q.x,storm.z-q.z),1))**1.3),
+        const n=d||1,q=t.pos??t,f=storm.p*Math.min(1,((20+32*storm.w)*storm.s/Math.max(Math.hypot(storm.x-q.x,storm.z-q.z),1))**1.3),
           gust=1+.3*Math.sin(time*3.1+t.x)+.2*Math.sin(time*7.3+t.z),wx=(dx*.45-dz*.9)/n,wz=(dz*.45+dx*.9)/n,k=t.state?0:f*2.2*gust,h=Math.min(dt,.05);
         t.vx+=((wx*k-t.bx)*14-t.vx*2.2)*h;t.vz+=((wz*k-t.bz)*14-t.vz*2.2)*h;t.bx+=t.vx*h;t.bz+=t.vz*h;
         if(f>.3)t.dmg=Math.min(1,t.dmg+(f-.3)*dt*.45);
         if(t.dmg-t.shed>.08){t.shed=t.dmg;const top=q.y+5*t.s;burst(q.x,top,q.z,24,0x44601e,5+f*12,3);burst(q.x,top-1,q.z,5,0x5a4028,4+f*9,2);}
         if(!t.state&&storm.p>.5&&(t.stress+=Math.max(0,f*gust-.6)*dt*.8)>1)fell(t,wx,wz,4+f*8);
         t.bend.setXYZW(t.i,t.bx,t.bz,t.dmg,Math.min(1.5,f*2));t.bend.needsUpdate=true;
-        if(t.state<2&&storm.p>.5&&d<(10+16*storm.w)*storm.s){if(!t.state)fell(t,dx,dz,6);t.state=2;t.time=0;t.pos=new V(t.x,t.y,t.z);t.vel=new V(0,9,0);}
+        if(t.state<2&&storm.p>.5&&d<(20+32*storm.w)*storm.s){if(!t.state)fell(t,dx,dz,6);t.state=2;t.time=0;t.pos=new V(t.x,t.y,t.z);t.vel=new V(0,9,0);}
         if(t.state===1){t.w+=2.4*Math.sin(t.a)*dt;t.a+=t.w*dt;if(t.a>1.5){t.a=1.5;if(t.w>.8){t.w*=-.25;burst(t.x+t.axis.z*-4,t.y+.3,t.z+t.axis.x*4,40,0x44601e,5,3);}else t.state=3;}P.set(t.x,t.y,t.z);place(t);}
         else if(t.state===2){t.time+=dt;const n=Math.max(d,1),pull=t.time<2.5&&storm.p>.3?1:0;
           t.vel.x+=(dx/n*9-dz/n*18)*pull*dt;t.vel.z+=(dz/n*9+dx/n*18)*pull*dt;t.vel.y+=(pull*6-9.8)*dt;t.pos.addScaledVector(t.vel,dt);t.a+=dt*(pull?2.5:1);
           const g=heightAt(t.pos.x,t.pos.z)+.3;if(t.pos.y<g&&t.vel.y<0){t.pos.y=g;t.a=1.5;t.state=3;}P.copy(t.pos);place(t);}}
       for(const t of trees){if(t.state!==3)continue;if(!t.body)lay(t);const b=t.body,p=b.translation(),dx=storm.x-p.x,dz=storm.z-p.z,d=Math.hypot(dx,dz)||1;
-        if(storm.p>.4&&d<30*storm.s){const m=b.mass()*dt*storm.p;b.applyImpulse({x:(dx*6-dz*14)/d*m,y:d<18*storm.s?15*m:0,z:(dz*6+dx*14)/d*m},true);}
+        if(storm.p>.4&&d<60*storm.s){const m=b.mass()*dt*storm.p;b.applyImpulse({x:(dx*6-dz*14)/d*m,y:d<36*storm.s?15*m:0,z:(dz*6+dx*14)/d*m},true);}
         const rq=new THREE.Quaternion().copy(b.rotation());P.copy(b.translation()).addScaledVector(up.clone().applyQuaternion(rq),-t.half);M.compose(P,rq.multiply(t.rel),t.sc);
         for(const mesh of t.ms){mesh.setMatrixAt(t.i,M);mesh.instanceMatrix.needsUpdate=true;}}
-      if(storm.p>.3&&(paint+=dt)>.2){paint=0;const x=(storm.x/2000+.5)*1024,y=(storm.z/2000+.5)*1024,R=(7+10*storm.w)*storm.s*.512,g=ctx.createRadialGradient(x,y,0,x,y,R);
+      if(storm.p>.3&&(paint+=dt)>.2){paint=0;const x=(storm.x/4000+.5)*1024,y=(storm.z/4000+.5)*1024,R=(16+22*storm.w)*storm.s*.256,g=ctx.createRadialGradient(x,y,0,x,y,R);
         g.addColorStop(0,`rgba(255,0,0,${.35*storm.p})`);g.addColorStop(1,'rgba(255,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x-R,y-R,R*2,R*2);scar.value.needsUpdate=true;}
       const moved=Math.hypot(car.x-last.x,car.z-last.z),low=car.y-heightAt(car.x,car.z)<1.8;
       for(const p of trail.value)p.z=Math.max(0,p.z-dt/10);
       if(moved>.9&&low){last.copy(car);for(const x of[-1.05,1.05]){rig.localToWorld(P.set(x,-.6,-1.6));trail.value[step=(step+1)%48].set(P.x,P.z,1);
         if(Math.abs(speed)>4&&Math.abs(P.x-roadX(P.z))>7)burst(P.x,heightAt(P.x,P.z)+.2,P.z,5,0x4d6b22,3+Math.abs(speed)*.1,.4);}}
-      torn.value.set(storm.x,storm.z,(8+24*storm.w*storm.p)*storm.s);if(storm.p>.2)burst(storm.x,heightAt(storm.x,storm.z),storm.z,3,0x5a4a2a,14,14*storm.w+4);
-      bits.forEach((b,i)=>{if(b.life<=0)return;b.life-=dt;const dx=storm.x-b.p.x,dz=storm.z-b.p.z,d=Math.hypot(dx,dz)||1,R=(10+16*storm.w)*storm.s;
+      torn.value.set(storm.x,storm.z,(16+48*storm.w*storm.p)*storm.s);if(storm.p>.2)burst(storm.x,heightAt(storm.x,storm.z),storm.z,3,0x5a4a2a,14,14*storm.w+4);
+      bits.forEach((b,i)=>{if(b.life<=0)return;b.life-=dt;const dx=storm.x-b.p.x,dz=storm.z-b.p.z,d=Math.hypot(dx,dz)||1,R=(20+32*storm.w)*storm.s;
         if(d<R*3){const f=storm.p*Math.min(1,R/d)*dt;b.v.x+=(dx*.5-dz)/d*f*40;b.v.z+=(dz*.5+dx)/d*f*40;b.v.y+=f*16;}b.v.y-=9.8*dt;b.v.multiplyScalar(1-dt*.8);b.p.addScaledVector(b.v,dt);const g=heightAt(b.p.x,b.p.z)+.04;
         if(b.p.y<g){b.p.y=g;b.v.set(0,0,0);}o.position.copy(b.p);o.rotation.set(b.life*5+i,b.life*3,i);o.scale.setScalar(b.life>0?1:0);o.updateMatrix();chips.setMatrixAt(i,o.matrix);});
       chips.instanceMatrix.needsUpdate=true;

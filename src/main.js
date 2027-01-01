@@ -94,7 +94,7 @@ for(const i of[2,1,0]){
   useVehicle(i);
   renderer.setRenderTarget(composer.readBuffer);await renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);
   const saved=[];scene.traverse(o=>{saved.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false;});
-  composer.render();
+  sky.position.copy(camera.position);composer.render();
   for(const[o,v,f]of saved){o.visible=v;o.frustumCulled=f;}
   await boot(.64+(2-i)*.06,'Fuelling the Dominators');
 }
@@ -125,10 +125,10 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   const a=rig.position.dot(sunRight),b=rig.position.dot(sunUp);
   focus.copy(rig.position).addScaledVector(sunRight,Math.round(a/TEXEL)*TEXEL-a).addScaledVector(sunUp,Math.round(b/TEXEL)*TEXEL-b);
   sun.position.copy(focus).addScaledVector(lightDir,120);sun.target.position.copy(focus);
-  if(keys.KeyT){keys.KeyT=false;tornado.spawn(rig.position,fwd);}
+  if(keys.KeyT){keys.KeyT=false;tornado.spawn(rig.position,fwd);cell.force(tornado.pos);}
   if(keys.KeyG){keys.KeyG=false;tornado.toggle();}
   // Keep the tornado dormant on the landing page; its lifecycle begins with play.
-  if(playing)tornado.update(dt,camera);const flash=cell.update(dt,now/1000,tornado.pos,t,tornado.contact().s);rainFx.update(dt,now/1000,rig,camera,cell.center);soakGround(dt,cell.center);rainC.set([cell.center.x,cell.center.z]);stormDir.set(tornado.pos.x-t.x,tornado.pos.z-t.z).normalize();const away=Math.hypot(tornado.pos.x-t.x,tornado.pos.z-t.z),storm=1-THREE.MathUtils.smoothstep(away,200,1100);
+  if(playing)tornado.update(dt,camera);const flash=cell.update(playing?dt*(keys.KeyN?8:1):0,now/1000,tornado,t);rainFx.update(dt,now/1000,rig,camera,cell.rain);soakGround(dt,cell.rain);rainC.set(cell.rain.amt>.2?[cell.rain.x,cell.rain.z]:[1e6,1e6]);stormDir.set(cell.center.x-t.x,cell.center.z-t.z).normalize();const away=Math.hypot(cell.center.x-t.x,cell.center.z-t.z),storm=(1-THREE.MathUtils.smoothstep(away,300,1800))*cell.g;
   const y=sunDir.y,night=1-S(y,-.12,.08),dusk=1-S(Math.abs(y),.05,.4),U=sky.material.uniforms;
   sun.color.set(y<0?0x8fa8ff:0xfff1dc);if(y>=0)sun.color.lerp(C3(0xff7a30),dusk);
   sun.intensity=(y<0?.45*S(-y,0,.2):3.4*S(y,0,.25))*(1-storm*.45);renderer.toneMappingExposure=.55+night*.3-storm*.14+flash*.12;
@@ -137,15 +137,15 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   tint.set(0xffffff).lerp(C3(0xff9a66),dusk).lerp(C3(0x1c2438),night);
   clearFog.set(0xaebccb).lerp(C3(0xc08a72),dusk).lerp(C3(0x0b1020),night);stormFog.set(0x3d454b).multiplyScalar(1-night*.85);
   envU.set([tint.r,tint.g,tint.b].map(v=>v*(1-.65*storm)));
-  const vib=fx.update(dt,now/1000,rig,tornado.contact(),speed),T=now/1000;sfx.update(speed,drive,away,tornado.contact().p);
+  const vib=fx.update(dt,now/1000,rig,tornado.contact(),speed),T=now/1000;sfx.update(speed,drive,away/Math.max(cell.g,.05),tornado.contact().p);
   const jx=(Math.sin(T*71)+Math.sin(T*113))*.14*vib*(1-showcaseBlend),jy=(Math.sin(T*89)+Math.sin(T*137))*.11*vib*(1-showcaseBlend);camera.position.x+=jx;camera.position.y+=jy;camera.rotateZ(Math.sin(T*53)*.018*vib*(1-showcaseBlend));
   model.rotation.z=Math.sin(T*61)*.02*vib*(1-showcaseBlend);scene.fog.color.lerpColors(clearFog,stormFog,storm);scene.fog.density=.0016+storm*.002;stormSky.value=storm;skyU.set([now/1000,storm,stormDir.x,stormDir.y]);sunU.set(sunDir.toArray());
   world.update(rig.position);camera.getWorldDirection(view);rays.uniforms.uK.value=Math.max(0,view.dot(sunDir))*S(sunDir.y,-.02,.08)*(1-storm*.7);
   view.copy(camera.position).addScaledVector(sunDir,1000).project(camera);rays.uniforms.uP.value.set(view.x*.5+.5,view.y*.5+.5);rays.enabled=rays.uniforms.uK.value>.01;composer.render();camera.position.x-=jx;camera.position.y-=jy;
-  if(dt)fps+=(1/dt-fps)*.05;hud.textContent=`${Math.round(Math.abs(speed)*3.6)} km/h · ${Math.round(fps)} fps${showcaseBlend>.5?' · SHOWCASE':''} · WASD drive · Space brake · R reset · N fast-forward time · 1-3 vehicle · T new tornado · G drop/lift · F restore trees · ${Math.round(away)} m away · tornado life ${Math.round(tornado.contact().life)}s, ${Math.round(tornado.contact().left)}s left · M mute`;});
+  if(dt)fps+=(1/dt-fps)*.05;hud.textContent=`${Math.round(Math.abs(speed)*3.6)} km/h · ${Math.round(fps)} fps${showcaseBlend>.5?' · SHOWCASE':''} · WASD drive · Space brake · R reset · N fast-forward time · 1-3 vehicle · T new tornado · G drop/lift · F restore trees · ${Math.round(away)} m away · ${cell.stage} · M mute`;});
 
 // Let grass, physics and the camera settle behind the loading screen.
 for(let i=0;i<90;i++){await new Promise(requestAnimationFrame);if(i%15===0)window.boot?.progress(.82+i/500,'Growing the grass');}
 await boot(1,'Ready');
 window.game={vehicle:useVehicle,play(){playing=true;playAt=lastInput=performance.now();
-  dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT'}));}}; // new tornado ahead, and starts audio
+  dispatchEvent(new KeyboardEvent('keydown',{code:'ShiftLeft'}));}}; // new tornado ahead, and starts audio

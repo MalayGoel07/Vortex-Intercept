@@ -37,7 +37,7 @@ a*=vL.y;if(a<.008)discard;gl_FragColor=vec4(.52,.58,.66,a);}`}));
       model.traverse(m=>{if(!m.isMesh)return;const P=m.geometry.attributes.position,Nm=m.geometry.attributes.normal;if(!Nm)return;
         const M=inv.clone().multiply(m.matrixWorld),nm=new THREE.Matrix3().getNormalMatrix(M);
         for(let i=0;i<P.count;i+=3){const n=new THREE.Vector3().fromBufferAttribute(Nm,i).applyMatrix3(nm).normalize(),v=new THREE.Vector3().fromBufferAttribute(P,i).applyMatrix4(M);if(n.y>.7&&v.y>.3)top.push(v);}});},
-    update(dt,time,rig,camera,storm){const amt=1-THREE.MathUtils.smoothstep(Math.hypot(rig.position.x-storm.x,rig.position.z-storm.z),280,620);
+    update(dt,time,rig,camera,storm){const amt=(1-THREE.MathUtils.smoothstep(Math.hypot(rig.position.x-storm.x,rig.position.z-storm.z),250,700))*storm.amt;
       if(!started){soak=amt;started=true;}else soak=THREE.MathUtils.clamp(soak+dt*(amt>.1?amt/6:-1/30),0,1);wet.set([soak,time,amt]);U.uT.value=time;U.uA.value=amt*.28;drops.visible=amt>.01;
       vel.subVectors(rig.position,last).divideScalar(Math.max(dt,.001));last.copy(rig.position);const sp=Math.min(vel.length(),50);
       for(n1+=dt*600*amt;n1>=1;n1--){const x=camera.position.x+(r()-.5)*30,z=camera.position.z+(r()-.5)*30;p.set(x,heightAt(x,z)+.07,z);

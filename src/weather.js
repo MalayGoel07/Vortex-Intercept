@@ -2,18 +2,18 @@ import * as THREE from 'three';
 export const skyU=new Float32Array(4),sunU=new Float32Array(3),rainC=new Float32Array(2);
 export const atmosphereTint=new THREE.Color(1,1,1);
 export const envU=new Float32Array([1,1,1]);
-const N=128,W=new Float32Array(N*N),D=new Uint8Array(N*N),C=THREE.ShaderChunk;let acc=0;
+const N=256,W=new Float32Array(N*N),D=new Uint8Array(N*N),C=THREE.ShaderChunk;let acc=0;
 export const wetMap=new THREE.DataTexture(D,N,N,THREE.RedFormat);
 wetMap.magFilter=wetMap.minFilter=THREE.LinearFilter;wetMap.needsUpdate=true;
 let initialized=false;
 export function soakGround(dt,c){
   if(!initialized){
-    for(let i=0;i<N*N;i++){const a=1-THREE.MathUtils.smoothstep(Math.hypot((i%N+.5)*2000/N-1000-c.x,((i/N|0)+.5)*2000/N-1000-c.z),280,620),wet=THREE.MathUtils.smoothstep(0,.1,a);W[i]=wet;D[i]=wet*255;}
+    for(let i=0;i<N*N;i++){const a=1-THREE.MathUtils.smoothstep(Math.hypot((i%N+.5)*4000/N-2000-c.x,((i/N|0)+.5)*4000/N-2000-c.z),280,620),wet=THREE.MathUtils.smoothstep(0,.1,a);W[i]=wet;D[i]=wet*255;}
     initialized=true;wetMap.needsUpdate=true;return;
   }
   if((acc+=dt)<.25)return;
-  for(let i=0;i<N*N;i++){const a=1-THREE.MathUtils.smoothstep(Math.hypot((i%N+.5)*2000/N-1000-c.x,((i/N|0)+.5)*2000/N-1000-c.z),280,620);
-    W[i]=THREE.MathUtils.clamp(W[i]+acc*(a>.1?a/8:-1/45),0,1);D[i]=W[i]*255;}
+  for(let i=0;i<N*N;i++){const a=1-THREE.MathUtils.smoothstep(Math.hypot((i%N+.5)*4000/N-2000-c.x,((i/N|0)+.5)*4000/N-2000-c.z),250,700),b=a*c.amt;
+    W[i]=THREE.MathUtils.clamp(W[i]+acc*(b>.1?b/8:-1/45),0,1);D[i]=W[i]*255;}
   acc=0;wetMap.needsUpdate=true;}
 export const CLOUD=`uniform vec4 uSky;
 float sh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}

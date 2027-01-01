@@ -16,9 +16,9 @@ function clump(){const pos=[],col=[],nor=[];
     for(const v of[A,B,C,B,D,C,C,D,E,D,F,E,E,F,T]){const k=v[3];pos.push(v[0],v[1],v[2]);col.push(.025+k*(.17+dry*.2),.05+k*(.23+dry*.08),.01+k*.045);nor.push(0,1,0);}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));return g;}
 export function createWorld(scene){
-  const geo=new THREE.PlaneGeometry(2000,2000,250,250).rotateX(-Math.PI/2),p=geo.attributes.position;
+  const geo=new THREE.PlaneGeometry(4000,4000,500,500).rotateX(-Math.PI/2),p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));geo.computeVertexNormals();
-  const tex=detail(),mat=new THREE.MeshStandardMaterial({roughness:.92,bumpMap:tex,bumpScale:1.5});tex.repeat.set(400,400);
+  const tex=detail(),mat=new THREE.MeshStandardMaterial({roughness:.92,bumpMap:tex,bumpScale:1.5});tex.repeat.set(800,800);
   mat.onBeforeCompile=s=>{s.uniforms.uD={value:tex};s.uniforms.uScar=scar;s.uniforms.uWm={value:wetMap};
     s.vertexShader='varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
     s.fragmentShader=`varying vec3 vP;uniform sampler2D uD,uScar,uWm;
@@ -36,14 +36,14 @@ tar*=1.-.28*(1.-smoothstep(.35,.9,abs(abs(r-2.2)-.8)));
 float crack=1.-smoothstep(.0,.025,abs(n(q*.55+n(q*1.7))-.5));tar*=1.-crack*.6*smoothstep(.45,.7,n(q*.09));
 c=mix(c,tar,road);
 c=mix(c,vec3(.75,.5,.04),(1.-smoothstep(.1,.16,r))*step(.45,fract(q.y*.09)));
-float sd=texture2D(uScar,q/2000.+.5).r*(1.-road*.75),torn=clamp(sd*(.5+n(q*.35)+n(q*1.3)*.6),0.,1.);
+float sd=texture2D(uScar,q/4000.+.5).r*(1.-road*.75),torn=clamp(sd*(.5+n(q*.35)+n(q*1.3)*.6),0.,1.);
 c=mix(c,mix(vec3(.13,.075,.04),vec3(.05,.032,.02),n(q*.8)),torn);
 diffuseColor.rgb=c*(.35+d*.75+d2*.45);
-float W=texture2D(uWm,q/2000.+.5).r,ruts=road*(1.-smoothstep(.1,.7,abs(abs(r-2.2)-.8)));
+float W=texture2D(uWm,q/4000.+.5).r,ruts=road*(1.-smoothstep(.1,.7,abs(abs(r-2.2)-.8)));
 float pm=n(q*.09)*.65+n(q*.31)*.35+ruts*.07+(1.-smoothstep(5.,8.,r))*.04,th=mix(1.05,.9,W);
 wet=smoothstep(th,th+.035,pm);damp=max(wet,W*(.5+.5*smoothstep(th-.2,th,pm)));
 diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.4*damp),vec3(.018,.016,.012),wet*.75);`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.4,damp*road*.8),.38,wet);diffuseColor.rgb/=1.-.28*uWet.x;').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-if(wet>0.){vec2 g=vec2(0);float rr=1.-smoothstep(280.,620.,distance(vP.xz,uRainC));
+if(wet>0.){vec2 g=vec2(0);float rr=1.-smoothstep(250.,700.,distance(vP.xz,uRainC));
 for(int k=0;k<1;k++){vec2 p=vP.xz*2.2+float(k)*.5;float t=fract(uSky.x*1.6+h(floor(p)+float(k)*7.));vec2 v=fract(p)-.5;float l=length(v)+1e-4,x=(l-t*.5)*38.;g+=v/l*sin(x)*exp(-x*x*.08)*(1.-t);}
 vec3 wn=normalize(vec3(g.x*rr*.5+0.,1.,g.y*rr*.5));
 normal=normalize(mix(normal,(viewMatrix*vec4(wn,0.)).xyz,wet));}`);};
@@ -55,7 +55,7 @@ transformed.y*=(1.-.85*press)*(1.-.92*smoothstep(.1,.8,sd));transformed.xz*=1.+.
 float td=distance(instanceMatrix[3].xz,uTorn.xy),tk=1.-smoothstep(0.,uTorn.z,td);transformed.x+=(1.2+sin(uT*15.+td))*tk*position.y*1.6;transformed.y*=1.-.5*tk;
 #include <project_vertex>`);s.vertexShader=s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
 float tn=sin(instanceMatrix[3].x*.11)*sin(instanceMatrix[3].z*.14);vColor.rgb*=vec3(1.+.45*tn,1.+.15*tn,1.);
-float sd=texture2D(uScar,instanceMatrix[3].xz/2000.+.5).r;vColor.rgb*=mix(vec3(1.),vec3(1.7,.85,.45),sd);`).replace('#include <project_vertex>',`float gd=distance(instanceMatrix[3].xz,cameraPosition.xz);
+float sd=texture2D(uScar,instanceMatrix[3].xz/4000.+.5).r;vColor.rgb*=mix(vec3(1.),vec3(1.7,.85,.45),sd);`).replace('#include <project_vertex>',`float gd=distance(instanceMatrix[3].xz,cameraPosition.xz);
 transformed*=smoothstep(${in0}.,${in1}.,gd)*(1.-smoothstep(${out0}.,${out1}.,gd));
 #include <project_vertex>`);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};
     mat.customProgramCacheKey=()=>'grass'+out1;
@@ -72,7 +72,7 @@ transformed*=smoothstep(${in0}.,${in1}.,gd)*(1.-smoothstep(${out0}.,${out1}.,gd)
       if(job.next().done){job=null;[front,back]=[back,front];front.visible=true;back.visible=false;}};};
   const near=layer(.7,75,32000,1,-2,-1,42,56),far=layer(1.7,200,32000,1.5,42,56,130,180);
 const spots=[];
-  for(let i=0;i<60;i++){const z=hash(i,1)*900-450,x=roadX(z)+(hash(i,2)<.5?-1:1)*(16+hash(i,3)*150);spots.push([x,heightAt(x,z)-.1,z,.8+hash(i,4)*.6]);}
+  for(let i=0;i<60;i++){const z=hash(i,1)*1800-900,x=roadX(z)+(hash(i,2)<.5?-1:1)*(16+hash(i,3)*300);spots.push([x,heightAt(x,z)-.1,z,.8+hash(i,4)*.6]);}
   const trees=createTrees(scene,spots);
   return{geo,trees,update(pos){near(pos);far(pos);}};
 }
