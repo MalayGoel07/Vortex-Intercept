@@ -5,9 +5,9 @@ export function createDestruction(scene,physics,RAPIER,world,heightAt){
   const V=THREE.Vector3,up=new V(0,1,0),r=Math.random,M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),P=new V(),o=new THREE.Object3D(),col=new THREE.Color();
   const solid=t=>physics.createCollider(RAPIER.ColliderDesc.cylinder(2.5,.32*t.s).setTranslation(t.x,t.y+2.5,t.z));
   const stumpGeo=new THREE.CylinderGeometry(.26,.45,.7,9),stumpMat=new THREE.MeshStandardMaterial({color:0x8a6a45,roughness:1});
-  const trees=world.trees.map(t=>{t.ms[0].getMatrixAt(t.i,M);const q=new THREE.Quaternion(),s=new V();M.decompose(P,q,s);return Object.assign(t,{m0:M.clone(),q,sc:s,col:solid(t),state:0});});
+  const trees=world.trees.map(t=>{t.ms[0].getMatrixAt(t.i,M);const q=new THREE.Quaternion(),s=new V();M.decompose(P,q,s);return Object.assign(t,{m0:M.clone(),q,sc:s,col:solid(t),state:0,dmg:0,shed:0,stress:0,bx:0,bz:0,vx:0,vz:0});});
   for(const t of trees)for(const m of t.ms)m.frustumCulled=false;
-  const N=900,chips=new THREE.InstancedMesh(new THREE.BoxGeometry(.2,.025,.08),new THREE.MeshStandardMaterial({roughness:1}),N);
+  const N=2000,chips=new THREE.InstancedMesh(new THREE.BoxGeometry(.2,.025,.08),new THREE.MeshStandardMaterial({roughness:1}),N);
   const bits=Array.from({length:N},()=>({p:new V(),v:new V(),life:0}));chips.frustumCulled=false;o.scale.setScalar(0);o.updateMatrix();
   for(let i=0;i<N;i++){chips.setMatrixAt(i,o.matrix);chips.setColorAt(i,col.set(0x3c5a1c));}scene.add(chips);
   const ctx=scarCanvas.getContext('2d'),wipe=()=>{ctx.fillStyle='#000';ctx.fillRect(0,0,1024,1024);scar.value.needsUpdate=true;};wipe();let paint=0;
@@ -27,7 +27,7 @@ export function createDestruction(scene,physics,RAPIER,world,heightAt){
   addEventListener('keydown',e=>{
     if(!audio){audio=new AudioContext();const b=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++)d[i]=v=(v+(r()*2-1)*.04)/1.02;
       const src=audio.createBufferSource(),low=audio.createBiquadFilter();src.buffer=b;src.loop=true;low.frequency.value=180;gain=audio.createGain();gain.gain.value=0;src.connect(low).connect(gain).connect(audio.destination);src.start();}
-    if(e.code==='KeyF')wipe();
+    if(e.code==='KeyF'){wipe();for(const t of trees)t.dmg=t.shed=t.stress=t.bx=t.bz=t.vx=t.vz=0;}
     if(e.code==='KeyF')for(const t of trees)if(t.state){t.state=0;if(t.stump)scene.remove(t.stump);t.col??=solid(t);if(t.body)physics.removeRigidBody(t.body);if(t.base)physics.removeCollider(t.base,true);t.body=t.base=t.pos=null;for(const m of t.ms){m.setMatrixAt(t.i,t.m0);m.instanceMatrix.needsUpdate=true;}}});
   return{
     collide(body,dt){let bang=0;const c=body.translation(),v=body.linvel(),speed=Math.hypot(v.x,v.z);if(speed<5)return;Q.copy(body.rotation()).invert();
@@ -35,6 +35,13 @@ export function createDestruction(scene,physics,RAPIER,world,heightAt){
         const m=.32*t.s+speed*dt+.15;if(Math.abs(P.x)<1.1+m&&Math.abs(P.z)<2.4+m){fell(t,v.x,v.z,speed);body.setLinvel({x:v.x*.8,y:v.y,z:v.z*.8},true);hit=bang=Math.min(1,speed/20);}}return bang;},
     update(dt,time,rig,storm,speed){const car=rig.position;
       for(const t of trees){const dx=storm.x-t.x,dz=storm.z-t.z,d=Math.hypot(dx,dz);
+        const n=d||1,q=t.pos??t,f=storm.p*Math.min(1,((10+16*storm.w)*storm.s/Math.max(Math.hypot(storm.x-q.x,storm.z-q.z),1))**1.3),
+          gust=1+.3*Math.sin(time*3.1+t.x)+.2*Math.sin(time*7.3+t.z),wx=(dx*.45-dz*.9)/n,wz=(dz*.45+dx*.9)/n,k=t.state?0:f*2.2*gust,h=Math.min(dt,.05);
+        t.vx+=((wx*k-t.bx)*14-t.vx*2.2)*h;t.vz+=((wz*k-t.bz)*14-t.vz*2.2)*h;t.bx+=t.vx*h;t.bz+=t.vz*h;
+        if(f>.3)t.dmg=Math.min(1,t.dmg+(f-.3)*dt*.45);
+        if(t.dmg-t.shed>.08){t.shed=t.dmg;const top=q.y+5*t.s;burst(q.x,top,q.z,24,0x44601e,5+f*12,3);burst(q.x,top-1,q.z,5,0x5a4028,4+f*9,2);}
+        if(!t.state&&storm.p>.5&&(t.stress+=Math.max(0,f*gust-.6)*dt*.8)>1)fell(t,wx,wz,4+f*8);
+        t.bend.setXYZW(t.i,t.bx,t.bz,t.dmg,Math.min(1.5,f*2));t.bend.needsUpdate=true;
         if(t.state<2&&storm.p>.5&&d<(10+16*storm.w)*storm.s){if(!t.state)fell(t,dx,dz,6);t.state=2;t.time=0;t.pos=new V(t.x,t.y,t.z);t.vel=new V(0,9,0);}
         if(t.state===1){t.w+=2.4*Math.sin(t.a)*dt;t.a+=t.w*dt;if(t.a>1.5){t.a=1.5;if(t.w>.8){t.w*=-.25;burst(t.x+t.axis.z*-4,t.y+.3,t.z+t.axis.x*4,40,0x44601e,5,3);}else t.state=3;}P.set(t.x,t.y,t.z);place(t);}
         else if(t.state===2){t.time+=dt;const n=Math.max(d,1),pull=t.time<2.5&&storm.p>.3?1:0;
@@ -51,7 +58,8 @@ export function createDestruction(scene,physics,RAPIER,world,heightAt){
       if(moved>.9&&low){last.copy(car);for(const x of[-1.05,1.05]){rig.localToWorld(P.set(x,-.6,-1.6));trail.value[step=(step+1)%48].set(P.x,P.z,1);
         if(Math.abs(speed)>4&&Math.abs(P.x-roadX(P.z))>7)burst(P.x,heightAt(P.x,P.z)+.2,P.z,5,0x4d6b22,3+Math.abs(speed)*.1,.4);}}
       torn.value.set(storm.x,storm.z,(8+24*storm.w*storm.p)*storm.s);if(storm.p>.2)burst(storm.x,heightAt(storm.x,storm.z),storm.z,3,0x5a4a2a,14,14*storm.w+4);
-      bits.forEach((b,i)=>{if(b.life<=0)return;b.life-=dt;b.v.y-=9.8*dt;b.v.multiplyScalar(1-dt*.8);b.p.addScaledVector(b.v,dt);const g=heightAt(b.p.x,b.p.z)+.04;
+      bits.forEach((b,i)=>{if(b.life<=0)return;b.life-=dt;const dx=storm.x-b.p.x,dz=storm.z-b.p.z,d=Math.hypot(dx,dz)||1,R=(10+16*storm.w)*storm.s;
+        if(d<R*3){const f=storm.p*Math.min(1,R/d)*dt;b.v.x+=(dx*.5-dz)/d*f*40;b.v.z+=(dz*.5+dx)/d*f*40;b.v.y+=f*16;}b.v.y-=9.8*dt;b.v.multiplyScalar(1-dt*.8);b.p.addScaledVector(b.v,dt);const g=heightAt(b.p.x,b.p.z)+.04;
         if(b.p.y<g){b.p.y=g;b.v.set(0,0,0);}o.position.copy(b.p);o.rotation.set(b.life*5+i,b.life*3,i);o.scale.setScalar(b.life>0?1:0);o.updateMatrix();chips.setMatrixAt(i,o.matrix);});
       chips.instanceMatrix.needsUpdate=true;
       const near=storm.p*(1-THREE.MathUtils.smoothstep(Math.hypot(storm.x-car.x,storm.z-car.z),15,260));

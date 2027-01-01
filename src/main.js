@@ -11,7 +11,7 @@ import {createTornado} from './tornado.js';
 import {createSupercell} from './supercell.js';
 import {createRain} from './rain.js';
 import {createDestruction} from './destruct.js';
-import {skyU,sunU,rainC,CLOUD,soakGround,atmosphereTint} from './weather.js';
+import {skyU,sunU,rainC,CLOUD,soakGround,atmosphereTint,envU} from './weather.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {createAudio} from './audio.js';
 import {buildDominator1} from './vehicles/DOM1.js';
@@ -39,7 +39,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(.42,.48,.6),vec3(1.5,1.4,1.28),li
 gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(dot(gl_FragColor.rgb,vec3(.1,.12,.14))),uStorm*.85);
 #include <tonemapping_fragment>`);
 scene.add(sky);const pm=new THREE.PMREMGenerator(renderer),envScene=new THREE.Scene(),envSky=new THREE.Mesh(sky.geometry,sky.material);envSky.scale.setScalar(3000);envScene.add(envSky);
-let envRT,envAt=0;const envSun=new THREE.Vector3();function refreshEnv(){const old=envRT;envRT=pm.fromScene(envScene,0,.1,4000);scene.environment=envRT.texture;old?.dispose();}
+let envRT;function refreshEnv(){const old=envRT;envRT=pm.fromScene(envScene,0,.1,4000);scene.environment=envRT.texture;old?.dispose();}
 scene.fog=new THREE.FogExp2(0xaebccb,.0016);
 const sun=new THREE.DirectionalLight(0xffe4c0,3.2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0002;sun.shadow.normalBias=.04;
 Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:300});scene.add(sun,sun.target);
@@ -89,7 +89,7 @@ const prevP=new THREE.Vector3(0,2,0),currP=prevP.clone(),prevQ=new THREE.Quatern
 const sunRight=new THREE.Vector3(0,1,0).cross(sunDir).normalize(),sunUp=sunDir.clone().cross(sunRight),TEXEL=90/2048,focus=new THREE.Vector3();
 // Preload: compile every shader and upload every vehicle before the menu appears.
 await boot(.58,'Compiling shaders');
-refreshEnv();
+sky.material.uniforms.sunPosition.value.set(.3,.9,-.3);refreshEnv();
 for(const i of[2,1,0]){
   useVehicle(i);
   renderer.setRenderTarget(composer.readBuffer);await renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);
@@ -136,7 +136,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   U.uNight.value=night;U.rayleigh.value=1.6+dusk*1.8;U.sunPosition.value.copy(sunDir);
   tint.set(0xffffff).lerp(C3(0xff9a66),dusk).lerp(C3(0x1c2438),night);
   clearFog.set(0xaebccb).lerp(C3(0xc08a72),dusk).lerp(C3(0x0b1020),night);stormFog.set(0x3d454b).multiplyScalar(1-night*.85);
-  if(now>envAt&&sunDir.distanceTo(envSun)>.15){envAt=now+3000;envSun.copy(sunDir);refreshEnv();}
+  envU.set([tint.r,tint.g,tint.b].map(v=>v*(1-.65*storm)));
   const vib=fx.update(dt,now/1000,rig,tornado.contact(),speed),T=now/1000;sfx.update(speed,drive,away,tornado.contact().p);
   const jx=(Math.sin(T*71)+Math.sin(T*113))*.14*vib*(1-showcaseBlend),jy=(Math.sin(T*89)+Math.sin(T*137))*.11*vib*(1-showcaseBlend);camera.position.x+=jx;camera.position.y+=jy;camera.rotateZ(Math.sin(T*53)*.018*vib*(1-showcaseBlend));
   model.rotation.z=Math.sin(T*61)*.02*vib*(1-showcaseBlend);scene.fog.color.lerpColors(clearFog,stormFog,storm);scene.fog.density=.0016+storm*.002;stormSky.value=storm;skyU.set([now/1000,storm,stormDir.x,stormDir.y]);sunU.set(sunDir.toArray());
