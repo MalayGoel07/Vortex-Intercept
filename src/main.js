@@ -57,17 +57,24 @@ function useVehicle(i){if(model)rig.remove(model);model=new THREE.Group();builde
 function animateWheels(dt,speed){for(const{o,i}of wheels){const u=o.userData,len=car.wheelSuspensionLength(i)??REST;
   u.spin.rotation.x-=speed*dt/u.spinRadius;o.rotation.y=i<2?steer:0;o.position.y=u.suspensionBaseY+(HANG-len)*u.suspensionRadius/u.spinRadius;}}
 useVehicle(0);
-const keys={};addEventListener('keydown',e=>{keys[e.code]=true;const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0)useVehicle(i);});addEventListener('keyup',e=>keys[e.code]=false);
+const keys={},AFK_DELAY=30000;let lastInput=performance.now(),showcaseBlend=0;
+addEventListener('keydown',e=>{keys[e.code]=true;if(!e.repeat)lastInput=performance.now();const i=['Digit1','Digit2','Digit3'].indexOf(e.code);if(i>=0)useVehicle(i);});
+addEventListener('keyup',e=>{keys[e.code]=false;lastInput=performance.now();});
+addEventListener('pointerdown',()=>lastInput=performance.now());
+let pointerX=-1,pointerY=-1;
+addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-pointerX,e.clientY-pointerY)>10)lastInput=performance.now();pointerX=e.clientX;pointerY=e.clientY;});
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}));
 composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);
 composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.15,.4,1.2));composer.addPass(new OutputPass());
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
-const fwd=new THREE.Vector3(),want=new THREE.Vector3(),hud=document.getElementById('h');let last=performance.now(),acc=0,steer=0,fps=60;
+const fwd=new THREE.Vector3(),want=new THREE.Vector3(),chaseLook=new THREE.Vector3(),showLook=new THREE.Vector3(),showPos=new THREE.Vector3(),hud=document.getElementById('h');let last=performance.now(),acc=0,steer=0,fps=60;
 camera.position.set(0,5,-11);
 const prevP=new THREE.Vector3(0,2,0),currP=prevP.clone(),prevQ=new THREE.Quaternion(),currQ=new THREE.Quaternion();
 const sunRight=new THREE.Vector3(0,1,0).cross(sunDir).normalize(),sunUp=sunDir.clone().cross(sunRight),TEXEL=90/2048,focus=new THREE.Vector3();
 renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;acc+=dt;
   const key=(a,b)=>keys[a]||keys[b]?1:0,speed=car.currentVehicleSpeed();
+  if(Object.values(keys).some(Boolean))lastInput=now;
+  const wantsShowcase=now-lastInput>AFK_DELAY?1:0;showcaseBlend+=(wantsShowcase-showcaseBlend)*Math.min(1,dt*(wantsShowcase?0.8:4.5));
   steer+=(((key('KeyA','ArrowLeft')-key('KeyD','ArrowRight'))*.55/(1+Math.abs(speed)*.04))-steer)*Math.min(1,dt*8);
   const drive=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')*.6;
   while(acc>=1/60){prevP.copy(currP);prevQ.copy(currQ);for(let i=0;i<4;i++){if(i<2)car.setWheelSteering(i,steer);car.setWheelEngineForce(i,speed>45?0:drive*2600);car.setWheelBrake(i,keys.Space?60:drive?0:6);}
@@ -78,7 +85,11 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
     currP.copy(chassis.translation());prevP.copy(currP);currQ.identity();prevQ.identity();}
   fwd.set(0,0,1).applyQuaternion(rig.quaternion).setY(0).normalize();
   want.copy(rig.position).addScaledVector(fwd,-13);want.y=Math.max(rig.position.y+4.6,heightAt(want.x,want.z)+1);
-  camera.position.lerp(want,1-Math.exp(-dt*5));camera.lookAt(rig.position.x+fwd.x*5,rig.position.y+1,rig.position.z+fwd.z*5);
+  const orbit=now*.0001,radius=10.5+Math.sin(orbit*.55)*.8;
+  showPos.set(rig.position.x+Math.cos(orbit)*radius,rig.position.y+3.7+Math.sin(now*.00032)*.45,rig.position.z+Math.sin(orbit)*radius);
+  showLook.set(rig.position.x,rig.position.y+1.05,rig.position.z);
+  want.lerp(showPos,showcaseBlend);chaseLook.set(rig.position.x+fwd.x*5,rig.position.y+1,rig.position.z+fwd.z*5).lerp(showLook,showcaseBlend);
+  camera.position.lerp(want,1-Math.exp(-dt*(5-2*showcaseBlend)));camera.lookAt(chaseLook);
   const a=rig.position.dot(sunRight),b=rig.position.dot(sunUp);
   focus.copy(rig.position).addScaledVector(sunRight,Math.round(a/TEXEL)*TEXEL-a).addScaledVector(sunUp,Math.round(b/TEXEL)*TEXEL-b);
   sun.position.copy(focus).addScaledVector(sunDir,120);sun.target.position.copy(focus);
@@ -87,7 +98,7 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;a
   tornado.update(dt,camera);const flash=cell.update(dt,now/1000,tornado.pos,t,tornado.contact().s);rainFx.update(dt,now/1000,rig,camera,tornado.pos);stormDir.set(tornado.pos.x-t.x,tornado.pos.z-t.z).normalize();const away=Math.hypot(tornado.pos.x-t.x,tornado.pos.z-t.z),storm=1-THREE.MathUtils.smoothstep(away,200,1100);
   sun.intensity=3.2-storm*1.4;renderer.toneMappingExposure=.55-storm*.14+flash*.12;
   const vib=fx.update(dt,now/1000,rig,tornado.contact(),speed),T=now/1000;sfx.update(speed,drive,away,tornado.contact().p);
-  const jx=(Math.sin(T*71)+Math.sin(T*113))*.14*vib,jy=(Math.sin(T*89)+Math.sin(T*137))*.11*vib;camera.position.x+=jx;camera.position.y+=jy;camera.rotateZ(Math.sin(T*53)*.018*vib);
-  model.rotation.z=Math.sin(T*61)*.02*vib;scene.fog.color.lerpColors(clearFog,stormFog,storm);scene.fog.density=.0016+storm*.002;stormSky.value=storm;
+  const jx=(Math.sin(T*71)+Math.sin(T*113))*.14*vib*(1-showcaseBlend),jy=(Math.sin(T*89)+Math.sin(T*137))*.11*vib*(1-showcaseBlend);camera.position.x+=jx;camera.position.y+=jy;camera.rotateZ(Math.sin(T*53)*.018*vib*(1-showcaseBlend));
+  model.rotation.z=Math.sin(T*61)*.02*vib*(1-showcaseBlend);scene.fog.color.lerpColors(clearFog,stormFog,storm);scene.fog.density=.0016+storm*.002;stormSky.value=storm;
   world.update(rig.position);composer.render();camera.position.x-=jx;camera.position.y-=jy;
-  if(dt)fps+=(1/dt-fps)*.05;hud.textContent=`${Math.round(Math.abs(speed)*3.6)} km/h · ${Math.round(fps)} fps · WASD drive · Space brake · R reset · 1-3 vehicle · T new tornado · G drop/lift · F restore trees · ${Math.round(away)} m away · tornado life ${Math.round(tornado.contact().life)}s, ${Math.round(tornado.contact().left)}s left · M mute`;});
+  if(dt)fps+=(1/dt-fps)*.05;hud.textContent=`${Math.round(Math.abs(speed)*3.6)} km/h · ${Math.round(fps)} fps${showcaseBlend>.5?' · SHOWCASE':''} · WASD drive · Space brake · R reset · 1-3 vehicle · T new tornado · G drop/lift · F restore trees · ${Math.round(away)} m away · tornado life ${Math.round(tornado.contact().life)}s, ${Math.round(tornado.contact().left)}s left · M mute`;});
