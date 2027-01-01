@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {wetMap} from './weather.js';
 import {createTrees,sway,trail,torn,scar} from './trees.js';
 export const roadX=z=>Math.sin(z*.004)*40;
 const hash=(x,z)=>{const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s);};
@@ -18,12 +19,12 @@ export function createWorld(scene){
   const geo=new THREE.PlaneGeometry(2000,2000,250,250).rotateX(-Math.PI/2),p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));geo.computeVertexNormals();
   const tex=detail(),mat=new THREE.MeshStandardMaterial({roughness:.92,bumpMap:tex,bumpScale:1.5});tex.repeat.set(400,400);
-  mat.onBeforeCompile=s=>{s.uniforms.uD={value:tex};s.uniforms.uScar=scar;
+  mat.onBeforeCompile=s=>{s.uniforms.uD={value:tex};s.uniforms.uScar=scar;s.uniforms.uWm={value:wetMap};
     s.vertexShader='varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    s.fragmentShader=`varying vec3 vP;uniform sampler2D uD,uScar;
+    s.fragmentShader=`varying vec3 vP;uniform sampler2D uD,uScar,uWm;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-float wet=0.;
+float wet=0.,damp=0.;
 `+s.fragmentShader.replace('#include <map_fragment>',`vec2 q=vP.xz;float d=texture2D(uD,q*.21).r,d2=texture2D(uD,q*.017).r,m=n(q*.018)*.65+n(q*.11)*.35;
 vec3 c=mix(vec3(.065,.095,.022),vec3(.22,.17,.065),smoothstep(.35,.7,n(q*.006)+n(q*.05)*.2));
 c=mix(c,vec3(.15,.085,.042),smoothstep(.58,.72,m));
@@ -33,12 +34,19 @@ float road=1.-smoothstep(4.4,4.7,r),grain=texture2D(uD,q*.9).r;
 vec3 tar=vec3(.045,.045,.048)*(.6+grain*.8)*(.8+n(q*.25)*.4);
 tar*=1.-.28*(1.-smoothstep(.35,.9,abs(abs(r-2.2)-.8)));
 float crack=1.-smoothstep(.0,.025,abs(n(q*.55+n(q*1.7))-.5));tar*=1.-crack*.6*smoothstep(.45,.7,n(q*.09));
-wet=road*smoothstep(.56,.68,n(q*.11)*.7+n(q*.37)*.3);
-c=mix(c,tar*(1.-wet*.55),road);
+c=mix(c,tar,road);
 c=mix(c,vec3(.75,.5,.04),(1.-smoothstep(.1,.16,r))*step(.45,fract(q.y*.09)));
 float sd=texture2D(uScar,q/2000.+.5).r*(1.-road*.75),torn=clamp(sd*(.5+n(q*.35)+n(q*1.3)*.6),0.,1.);
 c=mix(c,mix(vec3(.13,.075,.04),vec3(.05,.032,.02),n(q*.8)),torn);
-diffuseColor.rgb=c*(.35+d*.75+d2*.45);`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.08,wet);');};
+diffuseColor.rgb=c*(.35+d*.75+d2*.45);
+float W=texture2D(uWm,q/2000.+.5).r,ruts=road*(1.-smoothstep(.1,.7,abs(abs(r-2.2)-.8)));
+float pm=n(q*.09)*.65+n(q*.31)*.35+ruts*.07+(1.-smoothstep(5.,8.,r))*.04,th=mix(1.05,.9,W);
+wet=smoothstep(th,th+.035,pm);damp=max(wet,W*(.5+.5*smoothstep(th-.2,th,pm)));
+diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.4*damp),vec3(.018,.016,.012),wet*.75);`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.4,damp*(.3+.7*road)),.05,wet);diffuseColor.rgb/=1.-.28*uWet.x;').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+if(wet>0.){vec2 g=vec2(0);float rr=1.-smoothstep(280.,620.,distance(vP.xz,uRainC));
+for(int k=0;k<1;k++){vec2 p=vP.xz*2.2+float(k)*.5;float t=fract(uSky.x*1.6+h(floor(p)+float(k)*7.));vec2 v=fract(p)-.5;float l=length(v)+1e-4,x=(l-t*.5)*38.;g+=v/l*sin(x)*exp(-x*x*.08)*(1.-t);}
+vec3 wn=normalize(vec3(g.x*rr*.5+0.,1.,g.y*rr*.5));
+normal=normalize(mix(normal,(viewMatrix*vec4(wn,0.)).xyz,wet));}`);};
   const ground=new THREE.Mesh(geo,mat);ground.receiveShadow=true;scene.add(ground);
   const o=new THREE.Object3D(),shape=clump();
   const layer=(step,radius,max,size,in0,in1,out0,out1)=>{const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});sway(mat,.22);const swayed=mat.onBeforeCompile;

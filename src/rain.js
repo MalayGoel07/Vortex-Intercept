@@ -2,7 +2,11 @@ import * as THREE from 'three';
 const wet=new Float32Array(3),C=THREE.ShaderChunk;
 for(const k of['standard','physical'])THREE.ShaderLib[k].uniforms.uWet={value:wet};
 C.roughnessmap_pars_fragment+='\nuniform vec3 uWet;';
-C.roughnessmap_fragment+='\nroughnessFactor*=1.-.12*uWet.x;diffuseColor.rgb*=1.-.28*uWet.x;';
+C.roughnessmap_fragment+='\nfloat wetSurface=clamp(uWet.x*.82+uWet.z*.35,0.,1.);roughnessFactor=mix(roughnessFactor,max(.18,roughnessFactor*.52),wetSurface);diffuseColor.rgb*=1.-.2*wetSurface;';
+C.lights_physical_fragment=C.lights_physical_fragment.replace(
+  'material.clearcoatRoughness = min( material.clearcoatRoughness, 1.0 );',
+  'material.clearcoatRoughness = min( material.clearcoatRoughness, 1.0 );\n\tmaterial.clearcoat = max( material.clearcoat, wetSurface * 0.55 );\n\tmaterial.clearcoatRoughness = mix( material.clearcoatRoughness, max( 0.08, geometryRoughness ), wetSurface );'
+);
 export function createRain(scene,heightAt){
   const r=Math.random,U={uT:{value:0},uA:{value:0}},pts=[];
   for(let i=0;i<9000;i++){const x=r()*70,y=r()*40,z=r()*70,s=r();pts.push(x,y,z,s,x,y,z,s);}
@@ -33,7 +37,7 @@ a*=vL.y;if(a<.008)discard;gl_FragColor=vec4(.52,.58,.66,a);}`}));
       model.traverse(m=>{if(!m.isMesh)return;const P=m.geometry.attributes.position,Nm=m.geometry.attributes.normal;if(!Nm)return;
         const M=inv.clone().multiply(m.matrixWorld),nm=new THREE.Matrix3().getNormalMatrix(M);
         for(let i=0;i<P.count;i+=3){const n=new THREE.Vector3().fromBufferAttribute(Nm,i).applyMatrix3(nm).normalize(),v=new THREE.Vector3().fromBufferAttribute(P,i).applyMatrix4(M);if(n.y>.7&&v.y>.3)top.push(v);}});},
-    update(dt,time,rig,camera,storm){const amt=1-THREE.MathUtils.smoothstep(Math.hypot(rig.position.x-storm.x,rig.position.z-storm.z),240,780);
+    update(dt,time,rig,camera,storm){const amt=1-THREE.MathUtils.smoothstep(Math.hypot(rig.position.x-storm.x,rig.position.z-storm.z),280,620);
       soak=THREE.MathUtils.clamp(soak+dt*(amt>.1?amt/6:-1/30),0,1);wet.set([soak,time,amt]);U.uT.value=time;U.uA.value=amt*.28;drops.visible=amt>.01;
       vel.subVectors(rig.position,last).divideScalar(Math.max(dt,.001));last.copy(rig.position);const sp=Math.min(vel.length(),50);
       for(n1+=dt*600*amt;n1>=1;n1--){const x=camera.position.x+(r()-.5)*30,z=camera.position.z+(r()-.5)*30;p.set(x,heightAt(x,z)+.07,z);

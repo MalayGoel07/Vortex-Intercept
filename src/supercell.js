@@ -40,7 +40,7 @@ export function createSupercell(scene,heightAt){
     U.uL.value.copy(p);const g=heightAt(x,z);
     for(let i=1;i<=12;i++){const q=new THREE.Vector3(x+(r()-.5)*28,THREE.MathUtils.lerp(P.y+195,g,i/12),z+(r()-.5)*28);path.add(new THREE.LineCurve3(p,q));p=q;}
     bolt.geometry.dispose();bolt.geometry=new THREE.TubeGeometry(path,48,.55,4);flash=1;wait=2+r()*6;}
-  return{update(dt,time,target,car,size){const K=U.uK.value+=(1.25+.35*size-U.uK.value)*Math.min(1,dt*.3);cloud.scale.set(K,1,K);cloud.position.copy(P);U.uT.value=time;P.lerp(target,1-Math.exp(-dt*.6));
+  return{center:P,update(dt,time,target,car,size){const K=U.uK.value+=(1.25+.35*size-U.uK.value)*Math.min(1,dt*.3);cloud.scale.set(K,1,K);cloud.position.copy(P);U.uT.value=time;P.lerp(target,1-Math.exp(-dt*.6));
     if((wait-=dt)<0)strike();flash*=Math.exp(-dt*7);
     const f=flash*(.6+.4*Math.sin(time*70));U.uF.value=f;glow.intensity=f*3;bolt.visible=flash>.25;
     cellU.set([P.x,P.z,K]);return f;}};
