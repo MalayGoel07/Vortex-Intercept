@@ -31,3 +31,4 @@ float k=1.-.72*cover(p.xz+uSun.xz*(300./(max(uSun.y,0.)+.08)),cameraPosition.xz)
 reflectedLight.directDiffuse*=k;reflectedLight.directSpecular*=k;}`;
 
 C.envmap_physical_pars_fragment='uniform vec3 uEnv;\n'+C.envmap_physical_pars_fragment.replaceAll('envMapColor.rgb * envMapIntensity','envMapColor.rgb * envMapIntensity * uEnv');
+export const wetAt=(x,z)=>{const q=v=>Math.min(N-1,Math.max(0,(v+2000)*N/4000|0));return D[q(z)*N+q(x)]/255;};

@@ -1,34 +1,43 @@
 import * as THREE from 'three';
-const frag=`uniform float uT,uG,uW,uD,uTl,uS,uB;uniform vec3 uC;varying vec3 vW;
-float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
-float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+1.),f.x),f.y),f.z);}
+import {noiseTex,NOISE} from './noise.js';
+import {sunU} from './weather.js';
+const frag=`uniform float uT,uG,uW,uD,uTl,uS,uB;uniform vec3 uC,uSun,uFog;varying vec3 vW;
+${NOISE}
 vec2 dens(vec3 p){vec3 q=p-uC;float y=clamp(q.y/190.,0.,1.);
 q.xz-=vec2(sin(y*3.+uT*.4),cos(y*2.3+uT*.3))*18.*y*(1.-y*.5);
 q.xz-=vec2(55,30)*uTl*(1.-y)*(1.-y)+uTl*9.*vec2(sin(y*11.+uT*1.7),cos(y*9.+uT*1.3))*sin(y*3.14);
-float r=length(q.xz),a=uT*(2.4-y*1.5)+q.y*.05+16./(r+7.),c=cos(a),s=sin(a);
-vec3 k=vec3(c*q.x-s*q.z,q.y*.6-uT*10.,s*q.x+c*q.z);
-float f=n(k*.07)*.5+n(k*.17)*.27+n(k*.41)*.15+n(k*.97)*.08;
+float r=length(q.xz),a=uT*2.1+q.y*.018+14./(r+9.),c=cos(a),s=sin(a);
+vec3 k=vec3(c*q.x-s*q.z,q.y*.7-uT*8.,s*q.x+c*q.z);
+float w=n(k*.028)-.5;vec3 j=k+w*18.;
+float f=n(j*.04)*.57+n(j*.09)*.29+n(j*.19)*.14;
 float R=30.+20.*y+10.*y*y+30.*pow(y,7.);
 R*=mix((.16+.84*uW)*uS,1.,y*y*y);
-float funnel=smoothstep(1.2,.65,r/R+(f-.5)*1.5)*smoothstep(1.02,.9,y)*smoothstep(-14.,20.,q.y-(1.-uG)*190.+(f-.5)*45.);
-float dust=smoothstep(1.,.25,r/((55.+50.*uW+q.y*.6)*uS)+(f-.5)*2.8)*smoothstep(30.,0.,q.y)*uD;
-return vec2(max(funnel,dust*.55),dust*(1.-funnel*.6));}
+float core=smoothstep(1.2,.6,r/R+(f-.5)*1.9);
+float veil=smoothstep(1.9,.8,r/R+w*.8)*smoothstep(.48,.72,f)*.3;
+float funnel=max(core*(.7+.6*f),veil)*smoothstep(1.02,.8,y)*smoothstep(-14.,24.,q.y-(1.-uG)*190.+(f-.5)*55.);
+float d=0.;
+if(q.y<60.*uS){float b=uT*1.3+log(r+6.)*3.,cb=cos(b),sb=sin(b),e=(r-(22.+26.*uW)*uS)/(38.*uS);
+float g=n(vec3(cb*q.x-sb*q.z,q.y*1.6-uT*12.,sb*q.x+cb*q.z)*.05+w)*.65+n(vec3(cb*q.x-sb*q.z,q.y-uT*18.,sb*q.x+cb*q.z)*.13)*.35;
+float top=(7.+30.*exp(-e*e*2.))*uS*(.3+1.4*g);
+d=smoothstep(top,0.,q.y)*smoothstep(1.9,.4,abs(e))*smoothstep(.38,.68,g)*uD*.55;}
+float all=funnel+d*(1.-min(funnel,1.));
+return vec2(all,d/(all+.001));}
 void main(){vec3 ro=cameraPosition,rd=normalize(vW-ro);
 vec2 o=ro.xz-uC.xz;float A=dot(rd.xz,rd.xz),B=dot(o,rd.xz),C=dot(o,o)-uB*uB,D=B*B-A*C;if(D<0.)discard;
 float t=max((-B-sqrt(D))/A,0.),t1=(-B+sqrt(D))/A;
 if(rd.y<-.001)t1=min(t1,(uC.y-ro.y)/rd.y);if(rd.y>.001)t1=min(t1,(uC.y+200.-ro.y)/rd.y);
-float st=(t1-t)/64.;if(st<=0.)discard;t+=st*h(vec3(gl_FragCoord.xy,1.));
-vec3 col=vec3(0);float al=0.;
-for(int i=0;i<64;i++){vec3 p=ro+rd*t;vec2 d=dens(p);
-if(d.x>.01){float a=1.-exp(-d.x*st*.11),lit=clamp((d.x-dens(p+vec3(6,4,2)).x)*1.4+.45,0.,1.);
-vec3 base=mix(vec3(.07,.075,.085),vec3(.36,.37,.39),lit);base=mix(base,vec3(.2,.13,.08)*(.5+lit),clamp(d.y*1.4,0.,1.));
-base*=mix(1.,.5,smoothstep(.7,1.,(p.y-uC.y)/190.));col+=(1.-al)*a*base;al+=(1.-al)*a;if(al>.97)break;}t+=st;}
-if(al<.01)discard;gl_FragColor=vec4(col/al,al);
+float st=(t1-t)/80.;if(st<=0.)discard;t+=st*ign();
+vec3 col=vec3(0),L=normalize(uSun+vec3(0,.35,0));float al=0.;
+for(int i=0;i<80;i++){vec3 p=ro+rd*t;vec2 d=dens(p);
+if(d.x>.01){float a=1.-exp(-d.x*st*.095),lit=clamp((d.x-dens(p+L*11.).x)*.9+.25+(p.y-uC.y)/600.,0.,1.);
+vec3 base=mix(vec3(.035,.045,.055),vec3(.42,.44,.48),lit);base=mix(base,vec3(.25,.18,.115)*(.5+.7*lit),d.y);
+base=mix(base,vec3(.045,.056,.07)+lit*.08,smoothstep(.65,.95,(p.y-uC.y)/190.));col+=(1.-al)*a*base;al+=(1.-al)*a;if(al>.97)break;}t+=st;}
+if(al<.01)discard;gl_FragColor=vec4(mix(col/al,uFog,1.-exp(-length(o)*.0007)),al);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
 export function createTornado(scene,heightAt){
-  const U={uT:{value:0},uG:{value:0},uS:{value:1},uB:{value:90},uW:{value:.2},uD:{value:0},uTl:{value:0},uC:{value:new THREE.Vector3(30,0,220)}},C=U.uC.value;
+  const U={uN:{value:noiseTex},uSun:{value:sunU},uFog:{value:scene.fog.color},uT:{value:0},uG:{value:0},uS:{value:1},uB:{value:90},uW:{value:.2},uD:{value:0},uTl:{value:0},uC:{value:new THREE.Vector3(30,0,220)}},C=U.uC.value;
   const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:frag,transparent:true,depthWrite:false});
   const vol=new THREE.Mesh(new THREE.CylinderGeometry(90,90,200,32).translate(0,100,0),mat);vol.frustumCulled=false;vol.visible=false;scene.add(vol);
   const N=110,deb=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.35),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),N),o=new THREE.Object3D(),r=Math.random,tone=new THREE.Color();

@@ -10,8 +10,6 @@
 :root{--amber:#ff9d1c}
 body{overflow:hidden;background:#04070a;color:#e8eef2;font:500 19px 'Saira Extra Condensed','Arial Narrow',sans-serif;letter-spacing:.04em}
 canvas{display:block}
-#h{position:fixed;left:14px;bottom:10px;text-shadow:0 1px 4px #000;opacity:0;transition:opacity 1s 1s}
-.playing #h{opacity:1}
 #load,#menu{position:fixed;inset:0;transition:opacity 1s,visibility 1s,transform 1s}
 #load{z-index:3;overflow:hidden;background:linear-gradient(#03060a,#14232e 55%,#5a4330 82%,#080706 83%)}
 .ready #load{opacity:0;visibility:hidden}
@@ -59,7 +57,7 @@ button:focus-visible{outline:2px solid #fff}
     <button id="help" aria-expanded="false">Controls</button>
   </nav>
   <div class="garage"><button id="prev" aria-label="Previous vehicle">‹</button><div id="name" aria-live="polite">Dominator 3</div><button id="next" aria-label="Next vehicle">›</button></div>
-  <div id="keys" hidden><b>WASD</b>Drive<b>Space</b>Brake<b>1 2 3</b>Vehicle<b>T</b>New tornado<b>G</b>Drop or lift<b>N</b>Fast-forward time<b>F</b>Restore trees<b>R</b>Reset<b>M</b>Mute</div>
+  <div id="keys" hidden><b>WASD</b>Drive<b>Space</b>Brake<b>1 2 3</b>Vehicle<b>T</b>New tornado<b>G</b>Drop or lift<b>N</b>Fast-forward time<b>F</b>Restore trees<b>R</b>Reset<b>X</b>Anchor when stopped<b>L</b>Headlights<b>M</b>Mute</div>
 </main>
 <script id="storm" type="text/js-worker">
 const FS=`precision highp float;uniform vec2 R;uniform float T;

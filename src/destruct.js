@@ -55,8 +55,7 @@ export function createDestruction(scene,physics,RAPIER,world,heightAt){
         g.addColorStop(0,`rgba(255,0,0,${.35*storm.p})`);g.addColorStop(1,'rgba(255,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x-R,y-R,R*2,R*2);scar.value.needsUpdate=true;}
       const moved=Math.hypot(car.x-last.x,car.z-last.z),low=car.y-heightAt(car.x,car.z)<1.8;
       for(const p of trail.value)p.z=Math.max(0,p.z-dt/10);
-      if(moved>.9&&low){last.copy(car);for(const x of[-1.05,1.05]){rig.localToWorld(P.set(x,-.6,-1.6));trail.value[step=(step+1)%48].set(P.x,P.z,1);
-        if(Math.abs(speed)>4&&Math.abs(P.x-roadX(P.z))>7)burst(P.x,heightAt(P.x,P.z)+.2,P.z,5,0x4d6b22,3+Math.abs(speed)*.1,.4);}}
+      if(moved>.9&&low){last.copy(car);for(const x of[-1.05,1.05]){rig.localToWorld(P.set(x,-.6,-1.6));trail.value[step=(step+1)%48].set(P.x,P.z,1);}}
       torn.value.set(storm.x,storm.z,(16+48*storm.w*storm.p)*storm.s);if(storm.p>.2)burst(storm.x,heightAt(storm.x,storm.z),storm.z,3,0x5a4a2a,14,14*storm.w+4);
       bits.forEach((b,i)=>{if(b.life<=0)return;b.life-=dt;const dx=storm.x-b.p.x,dz=storm.z-b.p.z,d=Math.hypot(dx,dz)||1,R=(20+32*storm.w)*storm.s;
         if(d<R*3){const f=storm.p*Math.min(1,R/d)*dt;b.v.x+=(dx*.5-dz)/d*f*40;b.v.z+=(dz*.5+dx)/d*f*40;b.v.y+=f*16;}b.v.y-=9.8*dt;b.v.multiplyScalar(1-dt*.8);b.p.addScaledVector(b.v,dt);const g=heightAt(b.p.x,b.p.z)+.04;
