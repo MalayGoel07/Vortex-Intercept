@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import {wetMap} from './weather.js';
 const wet=new Float32Array(3),C=THREE.ShaderChunk;
-for(const k of['standard','physical'])THREE.ShaderLib[k].uniforms.uWet={value:wet};
+wetMap.clone=()=>wetMap; // stops three.js giving every material its own copy of the map
+for(const k of['standard','physical'])Object.assign(THREE.ShaderLib[k].uniforms,{uWet:{value:wet},uWetMap:{value:wetMap}});
 C.roughnessmap_pars_fragment+=`
 uniform vec3 uWet;
+uniform sampler2D uWetMap;
 float wHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float wNoise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
   return mix(mix(wHash(i),wHash(i+vec2(1,0)),f.x),mix(wHash(i+vec2(0,1)),wHash(i+1.),f.x),f.y);}
@@ -10,16 +13,22 @@ vec2 wRipple(vec2 p,float t){vec2 id=floor(p),f=fract(p)-.5;float h=wHash(id),k=
   vec2 d=f-(vec2(wHash(id+7.),wHash(id+13.))-.5)*.4;float r=length(d),e=r-k*.4;
   return d/max(r,.001)*sin(e*55.)*(1.-smoothstep(0.,.07,abs(e)))*(1.-k);}`;
 C.roughnessmap_fragment+=`
-float wetSurface=clamp(uWet.x*.82+uWet.z*.35,0.,1.);
+vec3 wPos=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+float wLocal=texture2D(uWetMap,wPos.xz/4000.+.5).r; // how much rain has fallen on this spot
+#ifdef NO_PUDDLE
+float wetSurface=clamp(uWet.x*.82+uWet.z*.35,0.,1.); // truck: stays wet for a while after leaving the rain
+#else
+float wetSurface=wLocal;
+#endif
 roughnessFactor=mix(roughnessFactor,max(.18,roughnessFactor*.52),wetSurface);diffuseColor.rgb*=1.-.2*wetSurface;`;
 // puddles and ripples go here because the surface normal is known by now
 const puddles=`
 #ifndef NO_PUDDLE
 {vec3 wp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
 float flatness=smoothstep(.96,.995,inverseTransformDirection(normal,viewMatrix).y);
-float pud=flatness*smoothstep(.52,.68,wNoise(wp.xz*.23)*.7+wNoise(wp.xz*.9)*.3)*smoothstep(.25,.8,uWet.x);
+float pud=flatness*smoothstep(.57,.73,wNoise(wp.xz*.23)*.7+wNoise(wp.xz*.9)*.3)*smoothstep(.25,.8,wLocal);
 if(pud>0.){
-  vec2 rp=(wRipple(wp.xz*2.3,uWet.y)+wRipple(wp.xz*3.1+17.,uWet.y+.37))*uWet.z*(1.-smoothstep(20.,50.,length(vViewPosition)));
+  vec2 rp=(wRipple(wp.xz*2.3,uWet.y)+wRipple(wp.xz*3.1+17.,uWet.y+.37))*(1.-smoothstep(250.,700.,distance(wp.xz,uRainC)))*(1.-smoothstep(20.,50.,length(vViewPosition)));
   normal=normalize(mix(normal,(viewMatrix*vec4(normalize(vec3(rp.x*.35,1.,rp.y*.35)),0.)).xyz,pud));
   roughnessFactor=mix(roughnessFactor,.06,pud);diffuseColor.rgb*=1.-.35*pud;}}
 #endif
@@ -48,7 +57,7 @@ vec3 w=mod(q-cameraPosition+box*.5,box)-box*.5+cameraPosition;
 vec3 vel=vec3(9.+4.*sin(k),-sp,2.)-uCam;
 vec4 a=viewMatrix*vec4(w,1.),b=viewMatrix*vec4(w-vel*(.018+p.w*.012),1.),mv=mix(a,b,position.y);
 vec2 d=a.xy/max(-a.z,.3)-b.xy/max(-b.z,.3),side=normalize(vec2(-d.y,d.x)+1e-5);
-float wide=.004+.004*p.w,hw=max(wide,-mv.z/uPx*.8);mv.xy+=side*position.x*hw;
+float wide=.007+.006*p.w,hw=max(wide,-mv.z/uPx);mv.xy+=side*position.x*hw;
 vA=smoothstep(.8,3.,-a.z)*(1.-smoothstep(16.,25.,-a.z))*(.5+.5*p.w)*sqrt(wide/hw);
 vec3 l=w-uHead;float dl=length(l);vL=uLamp*smoothstep(.82,.96,dot(l/dl,uFwd))/(1.+dl*dl*.012);
 vQ=position.xy;gl_Position=projectionMatrix*mv;}`,
@@ -88,8 +97,8 @@ a*=vL.y;if(a<.008)discard;gl_FragColor=vec4(uCol*1.1,a);}`}));
       wet.set([soak,time,amt]);
       camV.subVectors(camera.position,camLast).divideScalar(step);camLast.copy(camera.position);if(camV.length()>80)camV.set(0,0,0);
       U.uCam.value.lerp(camV,1-Math.exp(-dt*8));
-      U.uT.value=time%1000;U.uA.value=amt*.4;U.uLamp.value=lamp;
-      if(scene.fog)U.uCol.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(.015);
+      U.uT.value=time%1000;U.uA.value=Math.sqrt(amt)*.85;U.uLamp.value=lamp;
+      if(scene.fog){const c=U.uCol.value.copy(scene.fog.color).multiplyScalar(5).addScalar(.07);c.multiplyScalar(Math.min(1,.6/Math.max(c.r,c.g,c.b)));}
       rig.localToWorld(U.uHead.value.set(0,.3,2.2));U.uFwd.value.set(0,-.06,1).normalize().applyQuaternion(rig.quaternion);
       drops.visible=amt>.01;g.instanceCount=Math.round(MAX*Math.min(1,.25+.75*amt));
       vel.subVectors(rig.position,last).divideScalar(step);last.copy(rig.position);const sp=Math.min(vel.length(),50);

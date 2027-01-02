@@ -28,7 +28,7 @@ if(al<.01)discard;gl_FragColor=vec4(col/al,al);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
-export function createSupercell(scene,heightAt){
+export function createSupercell(scene,heightAt,onStrike){
   const U={uN:{value:noiseTex},uT:{value:0},uF:{value:0},uK:{value:1.6},uG:{value:0},uW:{value:0},uC:{value:new THREE.Vector3(30,0,220)},uL:{value:new THREE.Vector3()}},P=U.uC.value;
   const cloud=new THREE.Mesh(new THREE.CylinderGeometry(650,650,380,32).translate(0,330,0),new THREE.ShaderMaterial({uniforms:U,fragmentShader:frag,side:THREE.BackSide,transparent:true,depthWrite:false,
     vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}'}));
@@ -37,9 +37,9 @@ export function createSupercell(scene,heightAt){
   bolt.visible=bolt.frustumCulled=false;scene.add(bolt,glow);
   let flash=0,wait=3;const r=Math.random;
   function strike(){const a=r()*6.28,d=(60+r()*200)*U.uK.value,x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d,path=new THREE.CurvePath();let p=new THREE.Vector3(x,P.y+195,z);
-    U.uL.value.copy(p);const g=heightAt(x,z);
+    U.uL.value.copy(p);const g=heightAt(x,z);onStrike?.(x,z);
     for(let i=1;i<=12;i++){const q=new THREE.Vector3(x+(r()-.5)*28,THREE.MathUtils.lerp(P.y+195,g,i/12),z+(r()-.5)*28);path.add(new THREE.LineCurve3(p,q));p=q;}
-    bolt.geometry.dispose();bolt.geometry=new THREE.TubeGeometry(path,48,.55,4);flash=1;wait=2+r()*6;}
+    bolt.geometry.dispose();bolt.geometry=new THREE.TubeGeometry(path,48,.55,4);flash=1;wait=10+r()*15;}
   const S=THREE.MathUtils.smoothstep,rain=new THREE.Vector3();let age=0,end=1e9,rolled=false;
   return{center:P,rain,g:0,stage:'',force(p){age=135;rolled=true;end=1e9;P.set(p.x,P.y,p.z);},
     update(dt,time,tor,car){age+=dt;

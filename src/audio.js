@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {createStormAudio} from './stormaudio.js';
 
 const VEHICLE_TUNING = {
   DOM1: { pitch: 0.94, grit: 1.08, exhaust: 0.92 },
@@ -7,7 +8,7 @@ const VEHICLE_TUNING = {
 };
 
 export function createAudio() {
-  let a, n, mute = false;
+  let a, n, sky, mute = false;
   let bodyProfile = { pitch: 1, grit: 1, exhaust: 1, resonance: 330 };
 
   function init() {
@@ -51,6 +52,7 @@ export function createAudio() {
       tyre: chain(noise(), 'lowpass', 600, 0.5),
       wind: chain(noise(), 'bandpass', 400, 1.5)
     };
+    sky = createStormAudio(a, out);
   }
 
   addEventListener('keydown', e => {
@@ -115,6 +117,8 @@ export function createAudio() {
       set(n.wind.f.frequency, 250 + near * 500 + Math.sin(a.currentTime * 1.7) * 90);
       set(n.wind.g.gain, near * 0.9);
     },
+    rain(amt) { sky?.rain(amt); },
+    thunder(d) { sky?.thunder(d); },
     crash(k) {
       if (!a) return;
       const s = a.createBufferSource();
