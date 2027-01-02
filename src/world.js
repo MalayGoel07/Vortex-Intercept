@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {wetMap} from './weather.js';
-import {createTrees,sway,trail,torn,scar} from './trees.js';
+import {createTrees,backlight,sway,trail,torn,scar} from './trees.js';
 export const roadX=z=>Math.sin(z*.004)*40;
 const hash=(x,z)=>{const s=Math.sin(x*127.1+z*311.7)*43758.5453;return s-Math.floor(s);};
 const noise=(x,z)=>{const i=Math.floor(x),j=Math.floor(z),f=x-i,g=z-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(hash(i,j),hash(i+1,j),u),THREE.MathUtils.lerp(hash(i,j+1),hash(i+1,j+1),u),v);};
@@ -29,12 +29,18 @@ float wet=0.,damp=0.;
 vec3 c=mix(vec3(.065,.095,.022),vec3(.22,.17,.065),smoothstep(.35,.7,n(q*.006)+n(q*.05)*.2));
 c=mix(c,vec3(.15,.085,.042),smoothstep(.58,.72,m));
 float r=abs(q.x-sin(q.y*.004)*40.);
+// farm fields with furrows, so the distant plains aren't one flat colour
+float fh=h(floor((q+n(q*.02)*9.)/vec2(210.,170.)));
+vec3 field=fh<.33?vec3(.25,.175,.06):fh<.66?vec3(.065,.105,.022):vec3(.125,.08,.042);
+float fc=(fract(fh*7.)>.5?q.x:q.y)*2.,furrow=mix(0.,sin(fc),1.-smoothstep(.5,2.,fwidth(fc)));
+c=mix(c,field*(1.+.18*furrow)*(.8+.4*n(q*.07)),smoothstep(30.,80.,r)*.7);
 c=mix(c,vec3(.2,.125,.065),1.-smoothstep(5.,8.,r+n(q*.4)*2.));
 float road=1.-smoothstep(4.4,4.7,r),grain=texture2D(uD,q*.9).r;
 vec3 tar=vec3(.045,.045,.048)*(.6+grain*.8)*(.8+n(q*.25)*.4);
 tar*=1.-.28*(1.-smoothstep(.35,.9,abs(abs(r-2.2)-.8)));
 float crack=1.-smoothstep(.0,.025,abs(n(q*.55+n(q*1.7))-.5));tar*=1.-crack*.6*smoothstep(.45,.7,n(q*.09));
 c=mix(c,tar,road);
+c=mix(c,vec3(.5,.5,.47),(1.-smoothstep(.06,.11,abs(r-4.05)))*smoothstep(.25,.6,n(q*1.4)+.2));
 c=mix(c,vec3(.75,.5,.04),(1.-smoothstep(.1,.16,r))*step(.45,fract(q.y*.09)));
 float sd=texture2D(uScar,q/4000.+.5).r*(1.-road*.75),torn=clamp(sd*(.5+n(q*.35)+n(q*1.3)*.6),0.,1.);
 c=mix(c,mix(vec3(.13,.075,.04),vec3(.05,.032,.02),n(q*.8)),torn);
@@ -57,7 +63,7 @@ float td=distance(instanceMatrix[3].xz,uTorn.xy),tk=1.-smoothstep(0.,uTorn.z,td)
 float tn=sin(instanceMatrix[3].x*.11)*sin(instanceMatrix[3].z*.14);vColor.rgb*=vec3(1.+.45*tn,1.+.15*tn,1.);
 float sd=texture2D(uScar,instanceMatrix[3].xz/4000.+.5).r;vColor.rgb*=mix(vec3(1.),vec3(1.7,.85,.45),sd);`).replace('#include <project_vertex>',`float gd=distance(instanceMatrix[3].xz,cameraPosition.xz);
 transformed*=smoothstep(${in0}.,${in1}.,gd)*(1.-smoothstep(${out0}.,${out1}.,gd));
-#include <project_vertex>`);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};
+#include <project_vertex>`);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');backlight(s,.3);};
     mat.customProgramCacheKey=()=>'grass'+out1;
     const make=()=>{const m=new THREE.InstancedMesh(shape,mat,max);m.count=0;m.frustumCulled=false;m.receiveShadow=true;scene.add(m);return m;};
     let front=make(),back=make(),job=null,gx=1e9,gz=0;

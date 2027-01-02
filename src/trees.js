@@ -10,6 +10,11 @@ vec4 w=instanceMatrix*vec4(position,1.);float k=max(position.y,0.)*${amp.toFixed
 float gust=.5+smoothstep(-.3,1.,sin(uT*.7-w.x*.06-w.z*.04));
 transformed.x+=(sin(uT*1.7+w.x*.35+w.z*.2)+.6*gust)*k*gust;transformed.z+=cos(uT*1.3+w.z*.4)*k*.6*gust;
 transformed+=normal*sin(uT*8.+position.x*9.+position.y*7.+w.x)*${flutter.toFixed(4)}*gust;`);};return mat;}
+// sunlight passing through thin leaves and grass when you look toward the sun
+export function backlight(s,k){s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`#if NUM_DIR_LIGHTS>0
+outgoingLight+=diffuseColor.rgb*directionalLights[0].color*pow(max(dot(normalize(-vViewPosition),directionalLights[0].direction),0.),3.)*${k};
+#endif
+#include <opaque_fragment>`);}
 function canvas(size,draw){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'));
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
 const leafTexture=()=>canvas(512,g=>{for(let i=0;i<170;i++){const a=rnd()*6.28,r=Math.sqrt(rnd())*205,h=70+rnd()*35,l=18+rnd()*24,len=18+rnd()*14;
@@ -28,7 +33,10 @@ transformed+=B*H*H;transformed.y-=length(B.xz)*H*H*.3;
 transformed+=vec3(sin(ph),sin(ph*1.7)*.6,cos(ph*1.3))*R*H*W*.22;
 ${isLeaf?'transformed+=normal*sin(uT*(9.+aTwig*6.)+position.x*11.+position.y*7.)*W*.09;':''}
 if(aTwig<aBend.z)transformed=vec3(0.);`);
-  if(isLeaf)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');};return mat;}
+  if(isLeaf){ // darker inside the canopy, brighter at the outer leaves
+    s.vertexShader='varying float vAO;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvAO=mix(.38,1.15,smoothstep(.6,3.2,length((position-vec3(0.,4.6,0.))*vec3(1.,1.3,1.))));');
+    s.fragmentShader='varying float vAO;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vAO;');
+    backlight(s,.35);}};return mat;}
 function limb(a,b,r0,r1,n){const d=b.clone().sub(a),l=d.length(),g=new THREE.CylinderGeometry(r1,r0,l*1.04,n,1,true).translate(0,l/2,0);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0,1,0),d.normalize()));return g.translate(a.x,a.y,a.z);}
 function tree(){const wood=[],leaves=[],centre=new V(0,4.5,0),UP=new V(0,1,0);
@@ -46,7 +54,7 @@ function tree(){const wood=[],leaves=[],centre=new V(0,4.5,0),UP=new V(0,1,0);
   return[mergeGeometries(wood),mergeGeometries(leaves)];}
 export function createTrees(scene,spots){
   const barkMap=barkTexture(),bark=new THREE.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:3,roughness:1});
-  const map=leafTexture(),leaf=bendable(new THREE.MeshStandardMaterial({map,alphaTest:.35,side:THREE.DoubleSide,roughness:.85}),true);bendable(bark,false);
+  const map=leafTexture(),leaf=bendable(new THREE.MeshStandardMaterial({map,alphaTest:.35,alphaToCoverage:true,side:THREE.DoubleSide,roughness:.85}),true);bendable(bark,false);
   const[woodDepth,leafDepth]=[false,true].map(l=>bendable(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,...(l&&{map,alphaTest:.35})}),l));
   const o=new THREE.Object3D(),tint=new THREE.Color(),all=[];
   for(let v=0;v<3;v++){const list=spots.filter((_,i)=>i%3===v);const ms=tree().map((geo,j)=>{const m=new THREE.InstancedMesh(geo,j?leaf:bark,list.length);

@@ -19,7 +19,7 @@ export const CLOUD=`uniform vec4 uSky;
 float sh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}
 #ifndef OCT
-#define OCT 4
+#define OCT 5
 #endif
 float sf(vec2 p){float v=0.,a=.5;for(int i=0;i<OCT;i++){v+=a*sn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return v+a;}
 float cover(vec2 p,vec2 cam){vec2 q=p*.00367+uSky.x*vec2(.01,.004);float d=sf(q+(OCT<3?.48:sf(q*.7))),nr=smoothstep(0.,1.,dot(normalize(p-cam+.001),uSky.zw))*uSky.y;return smoothstep(.46-.25*nr,.72-.2*nr,d);}`;
